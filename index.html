@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W21C AI workshop apps</title>
+<meta name="description" content="Gallery of apps built at the W21C AI workshop, and how to add yours.">
+<style>
+  :root {
+    --ink: #1B2A2F; --deep: #14403A; --muted: #5F7078; --line: #D5DDDA;
+    --bg: #FFFFFF; --panel: #EEF3F1; --teal: #1F7A72; --rust: #B8482B;
+    --blue: #3F5F8A; --amber: #A86400; --cream: #FBEFD9;
+    --code-bg: #14403A; --code-ink: #EEF3F1;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.55 Calibri, "Segoe UI", system-ui, -apple-system, sans-serif; }
+  h1, h2, h3 { font-family: Cambria, Georgia, "Times New Roman", serif; color: var(--deep); line-height: 1.2; }
+  a { color: var(--teal); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+  header { background: var(--deep); color: #fff; padding: 48px 0 40px; }
+  header h1 { color: #fff; font-size: clamp(30px, 5vw, 46px); margin: 0 0 8px; }
+  header p { margin: 0; color: #CFE0DB; max-width: 680px; }
+  nav { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
+  nav a { color: #fff; text-decoration: none; border: 1px solid #5c8a83; border-radius: 999px; padding: 6px 16px; font-size: 15px; }
+  nav a:hover { background: #1F5A52; }
+  section { padding: 40px 0 8px; }
+  h2 { font-size: 30px; margin: 0 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 22px; }
+
+  /* gallery */
+  .tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+  .tools input { flex: 1 1 260px; font: inherit; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; }
+  .count { color: var(--muted); font-size: 15px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+  .card { display: flex; flex-direction: column; background: var(--panel); border-radius: 10px; padding: 18px;
+    text-decoration: none; color: inherit; transition: transform .12s, box-shadow .12s; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(20,64,58,.15); }
+  .card h3 { margin: 0 0 4px; font-size: 20px; }
+  .card .by { color: var(--teal); font-weight: 600; font-size: 15px; margin-bottom: 8px; }
+  .card p { margin: 0; color: var(--ink); font-size: 15px; flex: 1; }
+  .card .open { margin-top: 14px; font-size: 14px; color: var(--muted); }
+  .warn { margin-top: 10px; font-size: 13px; color: var(--rust); }
+  .empty { background: var(--panel); border-radius: 10px; padding: 22px; color: var(--muted); }
+
+  /* instructions */
+  .steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  .steps > li { counter-increment: s; position: relative; background: var(--panel); border-radius: 10px; padding: 16px 18px 16px 64px; }
+  .steps > li::before { content: counter(s); position: absolute; left: 16px; top: 14px; width: 34px; height: 34px;
+    border-radius: 50%; background: var(--teal); color: #fff; font-weight: 700; display: grid; place-items: center; }
+  .steps h3 { margin: 0 0 4px; font-size: 19px; }
+  .steps p { margin: 4px 0; }
+  .when { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--amber); margin-bottom: 2px; }
+  code { font-family: Menlo, Consolas, monospace; font-size: .9em; background: #DFE8E5; padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); color: var(--code-ink); border-radius: 8px; padding: 14px 16px; overflow-x: auto;
+    font: 14px/1.5 Menlo, Consolas, monospace; margin: 10px 0 4px; }
+  pre .c { color: #9FC3BC; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .box { border-radius: 10px; padding: 18px; }
+  .box.rules { background: var(--cream); }
+  .box.meta { background: var(--panel); }
+  .box h3 { margin: 0 0 8px; font-size: 19px; }
+  .box ul { margin: 0; padding-left: 20px; }
+  .box li { margin: 4px 0; }
+  details { background: var(--panel); border-radius: 10px; padding: 14px 18px; margin-top: 16px; }
+  summary { cursor: pointer; font-weight: 600; color: var(--deep); }
+  footer { color: var(--muted); font-size: 14px; padding: 36px 0 48px; }
+  .steps > li, .two > *, .grid > * { min-width: 0; }
+  pre { max-width: 100%; }
+  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } .steps > li { padding-left: 56px; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>W21C AI workshop apps</h1>
+    <p>Simulations and explainers built with AI by workshop participants. Each one should say what it models, what it assumes, and how it was checked.</p>
+    <nav>
+      <a href="#gallery">Gallery</a>
+      <a href="#add">Add your app</a>
+      <a id="repo-link" href="https://github.com/alexsengupta/w21c-ai-apps">Repository on GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="gallery">
+  <h2>Gallery</h2>
+  <p class="lead">Click an app to open it. New uploads appear here a minute or two after they are committed.</p>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search by title, name or description" aria-label="Search apps">
+    <span class="count" id="count"></span>
+  </div>
+  <div class="grid" id="grid"></div>
+</section>
+
+<section id="add">
+  <h2>Add your app</h2>
+  <p class="lead">No git or command line needed. Everything is done by dragging files into the GitHub website.</p>
+
+  <ol class="steps">
+    <li>
+      <span class="when">Before the workshop</span>
+      <h3>Get a GitHub account and send me your username</h3>
+      <p>Sign up at <a href="https://github.com/signup">github.com/signup</a> if you don't have an account. Email Alex your <strong>username</strong> (not your email address) so you can be added to the repository.</p>
+    </li>
+    <li>
+      <span class="when">Before the workshop</span>
+      <h3>Accept the invitation</h3>
+      <p>GitHub will email you an invitation to <strong>alexsengupta/w21c-ai-apps</strong>. Accept it, or find it at <a href="https://github.com/notifications">github.com/notifications</a>. Without this, the upload button won't appear.</p>
+    </li>
+    <li>
+      <span class="when">On the day</span>
+      <h3>Make a local folder for everything</h3>
+      <p>Create one folder on your computer named <code>surname-appname</code>: lowercase, words joined with hyphens, no spaces. Keep everything for your app in it: the app itself, any data, and your notes.</p>
+<pre><span class="c"># example</span>
+sengupta-fire-spread/
+  index.html        <span class="c"># the app (the main page must be called index.html)</span>
+  data/             <span class="c"># any data the app loads</span>
+    winds.bin
+  img/              <span class="c"># any images</span>
+    sketch.png</pre>
+      <p>Link to extra files with relative paths such as <code>data/winds.bin</code>, never <code>/Users/...</code> or <code>C:\...</code>, or they won't load online. Ask the AI to check this for you.</p>
+    </li>
+    <li>
+      <h3>Upload your folder</h3>
+      <p>Go to the <a id="apps-link" href="https://github.com/alexsengupta/w21c-ai-apps/tree/main/apps">apps folder on GitHub</a>, choose <strong>Add file &rsaquo; Upload files</strong>, and drag your whole folder onto the page. Subfolders are kept.</p>
+      <p>Leave <strong>Commit directly to the main branch</strong> selected, add a short message such as “Add sengupta-fire-spread”, and press <strong>Commit changes</strong>.</p>
+    </li>
+    <li>
+      <h3>Check it in the gallery</h3>
+      <p>After a minute or two your app appears above, and has its own address:</p>
+<pre id="url-example">https://alexsengupta.github.io/w21c-ai-apps/apps/sengupta-fire-spread/</pre>
+      <p>To update it, upload files with the same names into your folder again; they replace the old versions.</p>
+    </li>
+  </ol>
+
+  <div class="two" style="margin-top:20px">
+    <div class="box meta">
+      <h3>Three lines the gallery reads</h3>
+      <p style="margin-top:0">Put these in the <code>&lt;head&gt;</code> of your <code>index.html</code> (or ask the AI to):</p>
+<pre>&lt;title&gt;Bushfire spread&lt;/title&gt;
+&lt;meta name="author" content="Alex Sen Gupta"&gt;
+&lt;meta name="description"
+  content="One sentence on what it shows."&gt;</pre>
+    </div>
+    <div class="box rules">
+      <h3>Ground rules</h3>
+      <ul>
+        <li>Only add or change files in <strong>your own</strong> folder.</li>
+        <li>Each file under <strong>25 MB</strong> (the website's upload limit). Subset and coarsen data first.</li>
+        <li>Everything here is <strong>public</strong>. No passwords, API keys or personal data.</li>
+        <li>The app must run in the browser on its own: one HTML page plus its files, no server.</li>
+        <li>Nothing is lost if something goes wrong: GitHub keeps every earlier version.</li>
+      </ul>
+    </div>
+  </div>
+
+  <details>
+    <summary>Already use git? You can push instead</summary>
+<pre>git clone https://github.com/alexsengupta/w21c-ai-apps.git
+cd w21c-ai-apps
+cp -r ~/path/to/sengupta-fire-spread apps/
+git add apps/sengupta-fire-spread
+git commit -m "Add sengupta-fire-spread"
+git pull --rebase    <span class="c"># pick up everyone else's uploads first</span>
+git push</pre>
+  </details>
+</section>
+
+</main>
+
+<footer class="wrap">
+  W21C AI workshop. Built following the workflow in Sen Gupta (2026), “Every scientist a modeller”, <em>Methods in Ecology and Evolution</em>.
+</footer>
+
+<script>
+  // Change these two lines if the repository moves.
+  const OWNER = "alexsengupta", REPO = "w21c-ai-apps";
+
+  const site = `https://${OWNER}.github.io/${REPO}/`;
+  document.getElementById("repo-link").href = `https://github.com/${OWNER}/${REPO}`;
+  document.getElementById("apps-link").href = `https://github.com/${OWNER}/${REPO}/tree/main/apps`;
+  document.getElementById("url-example").textContent = `${site}apps/sengupta-fire-spread/`;
+
+  const grid = document.getElementById("grid"), count = document.getElementById("count"), q = document.getElementById("q");
+  let apps = [];
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+  function render() {
+    const term = q.value.trim().toLowerCase();
+    const shown = apps.filter(a => !term || [a.title, a.author, a.description, a.folder].join(" ").toLowerCase().includes(term));
+    count.textContent = apps.length ? `${shown.length} of ${apps.length} apps` : "";
+    if (!apps.length) {
+      grid.innerHTML = `<div class="empty">No apps yet. Yours could be the first: see <a href="#add">Add your app</a>.</div>`;
+      return;
+    }
+    if (!shown.length) { grid.innerHTML = `<div class="empty">No apps match “${esc(q.value)}”.</div>`; return; }
+    grid.innerHTML = shown.map(a => `
+      <a class="card" href="${esc(a.url)}">
+        <h3>${esc(a.title)}</h3>
+        <div class="by">${esc(a.author)}</div>
+        <p>${esc(a.description || "No description yet.")}</p>
+        ${a.name_ok ? "" : `<div class="warn">Folder name should be surname-appname, lowercase with hyphens.</div>`}
+        <div class="open">Open &rsaquo;</div>
+      </a>`).join("");
+  }
+
+  q.addEventListener("input", render);
+  fetch("apps.json", { cache: "no-store" })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(data => { apps = data.sort((a, b) => a.title.localeCompare(b.title)); render(); })
+    .catch(() => {
+      grid.innerHTML = `<div class="empty">The app list hasn't been built yet. It is made automatically each time something is uploaded, so check back in a minute.</div>`;
+    });
+</script>
+</body>
+</html>
