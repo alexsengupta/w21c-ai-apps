@@ -105,7 +105,7 @@
     <li>
       <span class="when">Before the workshop</span>
       <h3>Get a GitHub account and send me your username</h3>
-      <p>Sign up at <a href="https://github.com/signup">github.com/signup</a> if you don't have an account. Email Alex your <strong>username</strong> (not your email address) so you can be added to the repository.</p>
+      <p>Sign up at <a href="https://github.com/signup">github.com/signup</a> if you don't have an account. Email your <strong>username</strong> (not your email address) to Alex at <a href="mailto:a.sengupta@unsw.edu.au?subject=W21C%20workshop%20GitHub%20username">a.sengupta@unsw.edu.au</a> so you can be added to the repository.</p>
     </li>
     <li>
       <span class="when">Before the workshop</span>
@@ -115,9 +115,9 @@
     <li>
       <span class="when">On the day</span>
       <h3>Make a local folder for everything</h3>
-      <p>Create one folder on your computer named <code>surname-appname</code>: lowercase, words joined with hyphens, no spaces. Keep everything for your app in it: the app itself, any data, and your notes.</p>
+      <p>Create one folder on your computer named <code>YourName-AppName</code>: your name, a hyphen, then a short name for the app, with no spaces. For example <code>MelissaHart-FireSpreadApp</code>. Keep everything for your app in it: the app itself, any data, and your notes.</p>
 <pre><span class="c"># example</span>
-sengupta-fire-spread/
+MelissaHart-FireSpreadApp/
   index.html        <span class="c"># the app (the main page must be called index.html)</span>
   data/             <span class="c"># any data the app loads</span>
     winds.bin
@@ -128,13 +128,13 @@ sengupta-fire-spread/
     <li>
       <h3>Upload your folder</h3>
       <p>Go to the <a id="apps-link" href="https://github.com/alexsengupta/w21c-ai-apps/tree/main/apps">apps folder on GitHub</a>, choose <strong>Add file &rsaquo; Upload files</strong>, and drag your whole folder onto the page. Subfolders are kept.</p>
-      <p>Leave <strong>Commit directly to the main branch</strong> selected, add a short message such as “Add sengupta-fire-spread”, and press <strong>Commit changes</strong>.</p>
+      <p>Leave <strong>Commit directly to the main branch</strong> selected, add a short message such as “Add MelissaHart-FireSpreadApp”, and press <strong>Commit changes</strong>.</p>
     </li>
     <li>
       <h3>Check it in the gallery</h3>
       <p>After a minute or two your app appears above, and has its own address:</p>
-<pre id="url-example">https://alexsengupta.github.io/w21c-ai-apps/apps/sengupta-fire-spread/</pre>
-      <p>To update it, upload files with the same names into your folder again; they replace the old versions.</p>
+<pre id="url-example">https://alexsengupta.github.io/w21c-ai-apps/apps/MelissaHart-FireSpreadApp/</pre>
+      <p>Web addresses are case-sensitive, so the capitals have to match. To update your app, upload files with the same names into your folder again; they replace the old versions.</p>
     </li>
   </ol>
 
@@ -143,7 +143,7 @@ sengupta-fire-spread/
       <h3>Three lines the gallery reads</h3>
       <p style="margin-top:0">Put these in the <code>&lt;head&gt;</code> of your <code>index.html</code> (or ask the AI to):</p>
 <pre>&lt;title&gt;Bushfire spread&lt;/title&gt;
-&lt;meta name="author" content="Alex Sen Gupta"&gt;
+&lt;meta name="author" content="Melissa Hart"&gt;
 &lt;meta name="description"
   content="One sentence on what it shows."&gt;</pre>
     </div>
@@ -163,9 +163,9 @@ sengupta-fire-spread/
     <summary>Already use git? You can push instead</summary>
 <pre>git clone https://github.com/alexsengupta/w21c-ai-apps.git
 cd w21c-ai-apps
-cp -r ~/path/to/sengupta-fire-spread apps/
-git add apps/sengupta-fire-spread
-git commit -m "Add sengupta-fire-spread"
+cp -r ~/path/to/MelissaHart-FireSpreadApp apps/
+git add apps/MelissaHart-FireSpreadApp
+git commit -m "Add MelissaHart-FireSpreadApp"
 git pull --rebase    <span class="c"># pick up everyone else's uploads first</span>
 git push</pre>
   </details>
@@ -184,7 +184,7 @@ git push</pre>
   const site = `https://${OWNER}.github.io/${REPO}/`;
   document.getElementById("repo-link").href = `https://github.com/${OWNER}/${REPO}`;
   document.getElementById("apps-link").href = `https://github.com/${OWNER}/${REPO}/tree/main/apps`;
-  document.getElementById("url-example").textContent = `${site}apps/sengupta-fire-spread/`;
+  document.getElementById("url-example").textContent = `${site}apps/MelissaHart-FireSpreadApp/`;
 
   const grid = document.getElementById("grid"), count = document.getElementById("count"), q = document.getElementById("q");
   let apps = [];
@@ -205,7 +205,7 @@ git push</pre>
         <h3>${esc(a.title)}</h3>
         <div class="by">${esc(a.author)}</div>
         <p>${esc(a.description || "No description yet.")}</p>
-        ${a.name_ok ? "" : `<div class="warn">Folder name should be surname-appname, lowercase with hyphens.</div>`}
+        ${a.name_ok ? "" : `<div class="warn">Folder name should be YourName-AppName, with no spaces.</div>`}
         <div class="open">Open &rsaquo;</div>
       </a>`).join("");
   }

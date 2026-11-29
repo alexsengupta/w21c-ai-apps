@@ -4,11 +4,14 @@ The live gallery is at **https://alexsengupta.github.io/w21c-ai-apps/**
 
 ## Adding your app
 
-1. Make a folder on your computer named `surname-appname` (lowercase, hyphens, no spaces), e.g. `sengupta-fire-spread`.
+First send your GitHub username to Alex (a.sengupta@unsw.edu.au) and accept the invitation GitHub emails you.
+
+
+1. Make a folder on your computer named `YourName-AppName` (no spaces), e.g. `MelissaHart-FireSpreadApp`.
 2. Put your app in it as `index.html`. Any extra files (data, images, scripts) go in subfolders such as `data/` or `img/`, linked with relative paths.
 3. In this repository, open the `apps` folder, choose **Add file > Upload files**, and drag your whole folder in.
 4. Choose **Commit directly to the main branch** and press **Commit changes**.
-5. After a minute or two your app appears in the gallery, at `https://alexsengupta.github.io/w21c-ai-apps/apps/surname-appname/`.
+5. After a minute or two your app appears in the gallery, at `https://alexsengupta.github.io/w21c-ai-apps/apps/YourName-AppName/` (the capitals must match).
 
 To update your app, upload files with the same names again. They replace the old ones.
 

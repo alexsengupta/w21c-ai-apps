@@ -9,9 +9,9 @@ import json
 import re
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 APPS = ROOT / "apps"
-NAME_OK = re.compile(r"^[a-z]+(-[a-z0-9]+)+$")
+NAME_OK = re.compile(r"^[A-Za-z]+-[A-Za-z0-9]+$")   # YourName-AppName
 
 
 def meta(text, name):
@@ -35,7 +35,7 @@ for folder in sorted(p for p in APPS.iterdir() if p.is_dir()) if APPS.exists() e
     text = page.read_text(encoding="utf-8", errors="ignore")[:50000]
     m = re.search(r"<title[^>]*>(.*?)</title>", text, flags=re.I | re.S)
     title = html.unescape(re.sub(r"\s+", " ", m.group(1))).strip() if m else ""
-    author = meta(text, "author") or folder.name.split("-")[0].capitalize()
+    author = meta(text, "author") or re.sub(r"(?<=[a-z])(?=[A-Z])", " ", folder.name.split("-")[0])
     apps.append({
         "folder": folder.name,
         "url": f"apps/{folder.name}/{page.name}",
