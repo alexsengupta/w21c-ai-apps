@@ -3,164 +3,201 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>W21C AI workshop apps</title>
-<meta name="description" content="Gallery of apps built at the W21C AI workshop, and how to add yours.">
+<title>W21C AI workshop</title>
+<meta name="description" content="Build a simulation or explainer with AI, check it, and share it.">
 <style>
   :root {
     --ink: #1B2A2F; --deep: #14403A; --muted: #5F7078; --line: #D5DDDA;
     --bg: #FFFFFF; --panel: #EEF3F1; --teal: #1F7A72; --rust: #B8482B;
     --blue: #3F5F8A; --amber: #A86400; --cream: #FBEFD9;
-    --code-bg: #14403A; --code-ink: #EEF3F1;
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body { margin: 0; background: var(--bg); color: var(--ink);
     font: 17px/1.55 Calibri, "Segoe UI", system-ui, -apple-system, sans-serif; }
   h1, h2, h3 { font-family: Cambria, Georgia, "Times New Roman", serif; color: var(--deep); line-height: 1.2; }
   a { color: var(--teal); }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
-  header { background: var(--deep); color: #fff; padding: 48px 0 40px; }
-  header h1 { color: #fff; font-size: clamp(30px, 5vw, 46px); margin: 0 0 8px; }
-  header p { margin: 0; color: #CFE0DB; max-width: 680px; }
-  nav { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
-  nav a { color: #fff; text-decoration: none; border: 1px solid #5c8a83; border-radius: 999px; padding: 6px 16px; font-size: 15px; }
-  nav a:hover { background: #1F5A52; }
-  section { padding: 40px 0 8px; }
-  h2 { font-size: 30px; margin: 0 0 6px; }
-  .lead { color: var(--muted); margin: 0 0 22px; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px; }
+  header { background: var(--deep); color: #fff; padding: 44px 0 36px; }
+  header h1 { color: #fff; font-size: clamp(30px, 5vw, 44px); margin: 0 0 8px; }
+  header p { margin: 0; color: #CFE0DB; max-width: 640px; }
+  nav.steps-nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 26px; }
+  nav.steps-nav a { display: block; color: #fff; text-decoration: none; background: #1F5A52; border-radius: 8px;
+    padding: 10px 12px; font-size: 15px; line-height: 1.25; }
+  nav.steps-nav a b { display: block; font-size: 13px; color: #9FC3BC; font-weight: 600; }
+  nav.steps-nav a:hover { background: #2A6C63; }
+  section { padding: 44px 0 4px; scroll-margin-top: 8px; }
+  .step-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+  .num { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--teal); color: #fff;
+    font: 700 20px/44px Calibri, system-ui, sans-serif; text-align: center; }
+  h2 { font-size: 30px; margin: 0; }
+  .lead { color: var(--muted); margin: 0 0 18px; }
+  .box { background: var(--panel); border-radius: 10px; padding: 16px 20px; margin: 12px 0; }
+  .box.cream { background: var(--cream); }
+  .box h3 { margin: 0 0 6px; font-size: 19px; }
+  .box p { margin: 6px 0; }
+  ul.tight { margin: 6px 0; padding-left: 22px; }
+  ul.tight li { margin: 3px 0; }
+  code { font-family: Menlo, Consolas, monospace; font-size: .9em; background: #DFE8E5; padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--deep); color: #EEF3F1; border-radius: 8px; padding: 12px 16px; overflow-x: auto;
+    font: 14px/1.5 Menlo, Consolas, monospace; margin: 10px 0; max-width: 100%; }
+  pre .c { color: #9FC3BC; }
+  .btn { display: inline-block; background: var(--teal); color: #fff; text-decoration: none; border-radius: 8px;
+    padding: 8px 16px; font-weight: 600; }
+  .btn:hover { background: var(--deep); }
+
+  /* projects */
+  .cat { margin: 22px 0 8px; font: 700 13px/1 Calibri, system-ui, sans-serif; letter-spacing: .08em;
+    text-transform: uppercase; }
+  details.proj { border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; background: #fff; }
+  details.proj > summary { cursor: pointer; list-style: none; padding: 12px 16px; display: flex; gap: 12px; align-items: baseline; }
+  details.proj > summary::-webkit-details-marker { display: none; }
+  details.proj > summary::after { content: "+"; margin-left: auto; color: var(--muted); font-size: 22px; line-height: 1; }
+  details.proj[open] > summary::after { content: "\2212"; }
+  .pn { flex: none; font-weight: 700; min-width: 22px; }
+  .pt { font-weight: 700; color: var(--deep); font-size: 18px; }
+  .pbody { padding: 0 18px 16px 50px; }
+  .pbody h4 { margin: 14px 0 4px; font-size: 15px; color: var(--deep); }
+  .pbody p { margin: 0; }
+  .links { margin-top: 12px; font-size: 15px; }
+  .links div { margin: 3px 0; }
+  .links b { color: var(--deep); }
+  .own { border: 2px dashed var(--line); border-radius: 10px; padding: 14px 18px; margin: 14px 0; }
+
+  /* roadmap */
+  .stages { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .stage { border-radius: 10px; background: var(--panel); overflow: hidden; }
+  .stage h3 { margin: 0; padding: 9px 14px; color: #fff; font: 700 16px/1.3 Calibri, system-ui, sans-serif; }
+  .stage ol { margin: 10px 0 12px; padding-left: 42px; }
+  .stage li { margin: 4px 0; }
+  .quote { font-style: italic; color: var(--deep); margin: 14px 0 4px; }
 
   /* gallery */
-  .tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
-  .tools input { flex: 1 1 260px; font: inherit; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; }
+  .tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 6px 0 16px; }
+  .tools input { flex: 1 1 240px; font: inherit; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; }
   .count { color: var(--muted); font-size: 15px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
-  .card { display: flex; flex-direction: column; background: var(--panel); border-radius: 10px; padding: 18px;
-    text-decoration: none; color: inherit; transition: transform .12s, box-shadow .12s; }
-  .card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(20,64,58,.15); }
-  .card h3 { margin: 0 0 4px; font-size: 20px; }
-  .card .by { color: var(--teal); font-weight: 600; font-size: 15px; margin-bottom: 8px; }
-  .card p { margin: 0; color: var(--ink); font-size: 15px; flex: 1; }
-  .card .open { margin-top: 14px; font-size: 14px; color: var(--muted); }
-  .warn { margin-top: 10px; font-size: 13px; color: var(--rust); }
-  .empty { background: var(--panel); border-radius: 10px; padding: 22px; color: var(--muted); }
-
-  /* instructions */
-  .steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
-  .steps > li { counter-increment: s; position: relative; background: var(--panel); border-radius: 10px; padding: 16px 18px 16px 64px; }
-  .steps > li::before { content: counter(s); position: absolute; left: 16px; top: 14px; width: 34px; height: 34px;
-    border-radius: 50%; background: var(--teal); color: #fff; font-weight: 700; display: grid; place-items: center; }
-  .steps h3 { margin: 0 0 4px; font-size: 19px; }
-  .steps p { margin: 4px 0; }
-  .when { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
-    color: var(--amber); margin-bottom: 2px; }
-  code { font-family: Menlo, Consolas, monospace; font-size: .9em; background: #DFE8E5; padding: 1px 5px; border-radius: 4px; }
-  pre { background: var(--code-bg); color: var(--code-ink); border-radius: 8px; padding: 14px 16px; overflow-x: auto;
-    font: 14px/1.5 Menlo, Consolas, monospace; margin: 10px 0 4px; }
-  pre .c { color: #9FC3BC; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .box { border-radius: 10px; padding: 18px; }
-  .box.rules { background: var(--cream); }
-  .box.meta { background: var(--panel); }
-  .box h3 { margin: 0 0 8px; font-size: 19px; }
-  .box ul { margin: 0; padding-left: 20px; }
-  .box li { margin: 4px 0; }
-  details { background: var(--panel); border-radius: 10px; padding: 14px 18px; margin-top: 16px; }
-  summary { cursor: pointer; font-weight: 600; color: var(--deep); }
-  footer { color: var(--muted); font-size: 14px; padding: 36px 0 48px; }
-  .steps > li, .two > *, .grid > * { min-width: 0; }
-  pre { max-width: 100%; }
-  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } .steps > li { padding-left: 56px; } }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .card { display: flex; flex-direction: column; background: var(--panel); border-radius: 10px; padding: 16px;
+    text-decoration: none; color: inherit; }
+  .card:hover { box-shadow: 0 6px 18px rgba(20,64,58,.15); }
+  .card h3 { margin: 0 0 4px; font-size: 19px; }
+  .card .by { color: var(--teal); font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  .card p { margin: 0; font-size: 15px; flex: 1; }
+  .warn { margin-top: 8px; font-size: 13px; color: var(--rust); }
+  .empty { background: var(--panel); border-radius: 10px; padding: 18px; color: var(--muted); }
+  footer { color: var(--muted); font-size: 14px; padding: 40px 0 48px; }
+  .grid > *, .stages > *, .box { min-width: 0; }
+  @media (max-width: 720px) {
+    nav.steps-nav { grid-template-columns: 1fr 1fr; }
+    .stages { grid-template-columns: 1fr; }
+    .pbody { padding-left: 18px; }
+  }
 </style>
 </head>
 <body>
 
 <header>
   <div class="wrap">
-    <h1>W21C AI workshop apps</h1>
-    <p>Simulations and explainers built with AI by workshop participants. Each one should say what it models, what it assumes, and how it was checked.</p>
-    <nav>
-      <a href="#gallery">Gallery</a>
-      <a href="#add">Add your app</a>
-      <a id="repo-link" href="https://github.com/alexsengupta/w21c-ai-apps">Repository on GitHub</a>
+    <h1>W21C AI workshop</h1>
+    <p>Build a simulation or explainer with AI, check that it's right, and share it. Four steps:</p>
+    <nav class="steps-nav">
+      <a href="#team"><b>Step 1</b>Make a team</a>
+      <a href="#project"><b>Step 2</b>Pick a project</a>
+      <a href="#build"><b>Step 3</b>Build it</a>
+      <a href="#upload"><b>Step 4</b>Upload it</a>
+      <a href="#gallery"><b>See</b>The gallery</a>
     </nav>
   </div>
 </header>
 
 <main class="wrap">
 
-<section id="gallery">
-  <h2>Gallery</h2>
-  <p class="lead">Click an app to open it. New uploads appear here a minute or two after they are committed.</p>
-  <div class="tools">
-    <input id="q" type="search" placeholder="Search by title, name or description" aria-label="Search apps">
-    <span class="count" id="count"></span>
+<section id="team">
+  <div class="step-head"><div class="num">1</div><h2>Make a team</h2></div>
+  <p class="lead">Teams of 3 to 5 people, with at least one person who has access to an AI system (Claude, ChatGPT, Gemini or similar).</p>
+  <div class="box">
+    <p>A good mix helps: someone comfortable with code, someone who knows the science, and someone thinking about who the app is for. Bring a laptop.</p>
   </div>
-  <div class="grid" id="grid"></div>
+  <div class="box cream">
+    <h3>Team leader: send me your GitHub username</h3>
+    <p>Only the team leader needs this. Make an account at <a href="https://github.com/signup">github.com/signup</a> if you don't have one, and email your <strong>username</strong> (not your email address) to <a href="mailto:a.sengupta@unsw.edu.au?subject=W21C%20workshop%20GitHub%20username">a.sengupta@unsw.edu.au</a>. GitHub will then email you an invitation to the workshop repository: accept it, or you won't be able to upload.</p>
+  </div>
 </section>
 
-<section id="add">
-  <h2>Add your app</h2>
-  <p class="lead">No git or command line needed. Everything is done by dragging files into the GitHub website.</p>
-
-  <ol class="steps">
-    <li>
-      <span class="when">Before the workshop</span>
-      <h3>Get a GitHub account and send me your username</h3>
-      <p>Sign up at <a href="https://github.com/signup">github.com/signup</a> if you don't have an account. Email your <strong>username</strong> (not your email address) to Alex at <a href="mailto:a.sengupta@unsw.edu.au?subject=W21C%20workshop%20GitHub%20username">a.sengupta@unsw.edu.au</a> so you can be added to the repository.</p>
-    </li>
-    <li>
-      <span class="when">Before the workshop</span>
-      <h3>Accept the invitation</h3>
-      <p>GitHub will email you an invitation to <strong>alexsengupta/w21c-ai-apps</strong>. Accept it, or find it at <a href="https://github.com/notifications">github.com/notifications</a>. Without this, the upload button won't appear.</p>
-    </li>
-    <li>
-      <span class="when">On the day</span>
-      <h3>Make a local folder for everything</h3>
-      <p>Create one folder on your computer named <code>YourName-AppName</code>: your name, a hyphen, then a short name for the app, with no spaces. For example <code>MelissaHart-FireSpreadApp</code>. Keep everything for your app in it: the app itself, any data, and your notes.</p>
-<pre><span class="c"># example</span>
-MelissaHart-FireSpreadApp/
-  index.html        <span class="c"># the app (the main page must be called index.html)</span>
-  data/             <span class="c"># any data the app loads</span>
-    winds.bin
-  img/              <span class="c"># any images</span>
-    sketch.png</pre>
-      <p>Link to extra files with relative paths such as <code>data/winds.bin</code>, never <code>/Users/...</code> or <code>C:\...</code>, or they won't load online. Ask the AI to check this for you.</p>
-    </li>
-    <li>
-      <h3>Upload your folder</h3>
-      <p>Go to the <a id="apps-link" href="https://github.com/alexsengupta/w21c-ai-apps/tree/main/apps">apps folder on GitHub</a>, choose <strong>Add file &rsaquo; Upload files</strong>, and drag your whole folder onto the page. Subfolders are kept.</p>
-      <p>Leave <strong>Commit directly to the main branch</strong> selected, add a short message such as “Add MelissaHart-FireSpreadApp”, and press <strong>Commit changes</strong>.</p>
-    </li>
-    <li>
-      <h3>Check it in the gallery</h3>
-      <p>After a minute or two your app appears above, and has its own address:</p>
-<pre id="url-example">https://alexsengupta.github.io/w21c-ai-apps/apps/MelissaHart-FireSpreadApp/</pre>
-      <p>Web addresses are case-sensitive, so the capitals have to match. To update your app, upload files with the same names into your folder again; they replace the old versions.</p>
-    </li>
-  </ol>
-
-  <div class="two" style="margin-top:20px">
-    <div class="box meta">
-      <h3>Three lines the gallery reads</h3>
-      <p style="margin-top:0">Put these in the <code>&lt;head&gt;</code> of your <code>index.html</code> (or ask the AI to):</p>
-<pre>&lt;title&gt;Bushfire spread&lt;/title&gt;
-&lt;meta name="author" content="Melissa Hart"&gt;
-&lt;meta name="description"
-  content="One sentence on what it shows."&gt;</pre>
-    </div>
-    <div class="box rules">
-      <h3>Ground rules</h3>
-      <ul>
-        <li>Only add or change files in <strong>your own</strong> folder.</li>
-        <li>Each file under <strong>25 MB</strong> (the website's upload limit). Subset and coarsen data first.</li>
-        <li>Everything here is <strong>public</strong>. No passwords, API keys or personal data.</li>
-        <li>The app must run in the browser on its own: one HTML page plus its files, no server.</li>
-        <li>Nothing is lost if something goes wrong: GitHub keeps every earlier version.</li>
-      </ul>
-    </div>
+<section id="project">
+  <div class="step-head"><div class="num">2</div><h2>Pick your project</h2></div>
+  <p class="lead">Open a project to see the brief, ideas for what to make adjustable, and how to take it further. Data and papers are linked where needed.</p>
+  <div id="projects"></div>
+  <div class="own">
+    <h3 style="margin:0 0 4px">Or bring your own idea</h3>
+    <p style="margin:0">Any simulation, app or explainer from your own field is welcome. Pick something you can get working in the time, and that has at least one case where you know what the answer should be.</p>
   </div>
+</section>
 
-  <details>
-    <summary>Already use git? You can push instead</summary>
+<section id="build">
+  <div class="step-head"><div class="num">3</div><h2>Build it</h2></div>
+  <p class="lead">Work through these steps with the AI. The thinking is the point: don't skip the first two stages.</p>
+  <div class="stages">
+    <div class="stage"><h3 style="background:var(--teal)">Think first</h3><ol start="1">
+      <li>Choose a project, from the list or one of your own: a simulation or an explainer</li>
+      <li>Decide what model you are simulating: grid based, agent based, from an existing paper, or based on your own knowledge</li>
+      <li>Decide on your audience</li>
+      <li>Write down the expected model behaviour for idealised cases and simple parameter choices</li></ol></div>
+    <div class="stage"><h3 style="background:var(--rust)">Agree on the model</h3><ol start="5">
+      <li>Describe your model to the AI</li>
+      <li>Get the AI to interview you to get the details</li>
+      <li>Ask it to develop the equations or rules, and to list anything it assumed that you didn't say</li>
+      <li>Have it explain each one back in plain language. Be sure you understand the assumptions and limits, and are happy with them</li></ol></div>
+    <div class="stage"><h3 style="background:var(--blue)">Design the app</h3><ol start="9">
+      <li>Decide on the most useful diagnostics and visualisations for your audience</li>
+      <li>Draw a sketch of the user interface and load it</li></ol></div>
+    <div class="stage"><h3 style="background:var(--amber)">Build, test, explain</h3><ol start="11">
+      <li>Build (self-contained HTML + any data files)</li>
+      <li>Test, rebuild. Run your simple cases, halve the time step, and investigate any unexpected behaviour</li>
+      <li>Validate with simplified simulations that have a known answer, or the paper's own figures</li>
+      <li>Add a detailed explainer and tutorial appropriate to your audience</li></ol></div>
+  </div>
+  <p class="quote">Wherever the AI removes the need to think, put the thinking back deliberately.</p>
+  <p style="margin:0;font-size:15px;color:var(--muted)">The workflow follows <a href="https://doi.org/10.1111/2041-210x.70436">Sen Gupta (2026), Every scientist a modeller, <em>Methods in Ecology and Evolution</em></a>.</p>
+</section>
+
+<section id="upload">
+  <div class="step-head"><div class="num">4</div><h2>Upload it</h2></div>
+  <p class="lead">The team leader uploads. You can upload at the end of the day or later, and update your app whenever you like.</p>
+  <div class="box">
+    <h3>1. Put everything in one folder</h3>
+    <p>Name it after the team leader and the app, with no spaces, e.g. <code>MelissaHart-FireSpreadApp</code>. The main page must be called <code>index.html</code>; extra files go in subfolders.</p>
+<pre>MelissaHart-FireSpreadApp/
+  index.html     <span class="c"># the app</span>
+  data/          <span class="c"># any data it loads</span>
+  img/           <span class="c"># any images</span></pre>
+    <p>Link extra files with relative paths like <code>data/winds.bin</code>, never <code>/Users/...</code> or <code>C:\...</code>. And put these three lines in the <code>&lt;head&gt;</code> of <code>index.html</code>, so the gallery can list your app (list the whole team as authors):</p>
+<pre>&lt;title&gt;Bushfire spread&lt;/title&gt;
+&lt;meta name="author" content="Melissa Hart, Sam Lee, Priya Nair"&gt;
+&lt;meta name="description" content="One sentence on what it shows."&gt;</pre>
+  </div>
+  <div class="box">
+    <h3>2. Upload the folder</h3>
+    <p>Sign in to GitHub, open the upload page, drag your whole folder onto it, then press <strong>Commit changes</strong>.</p>
+    <p><a class="btn" id="upload-link" href="https://github.com/alexsengupta/w21c-ai-apps/upload/main/apps">Open the upload page</a></p>
+    <p style="font-size:15px;color:var(--muted)">To update your app later, upload files with the same names into your folder again; they replace the old ones.</p>
+  </div>
+  <div class="box">
+    <h3>3. Check the gallery</h3>
+    <p>Your app appears in the <a href="#gallery">gallery</a> a minute or two later, with its own web address (capitals must match):</p>
+<pre id="url-example">https://alexsengupta.github.io/w21c-ai-apps/apps/MelissaHart-FireSpreadApp/</pre>
+  </div>
+  <div class="box cream">
+    <h3>Ground rules</h3>
+    <ul class="tight">
+      <li>Only add or change files in your own folder.</li>
+      <li>Each file under 25 MB.</li>
+      <li>Everything here is public: no passwords, API keys or personal data.</li>
+      <li>The app must run in a browser on its own: one HTML page plus its files, no server.</li>
+    </ul>
+  </div>
+  <details class="box" style="cursor:pointer">
+    <summary><strong>Already use git? You can push instead</strong></summary>
 <pre>git clone https://github.com/alexsengupta/w21c-ai-apps.git
 cd w21c-ai-apps
 cp -r ~/path/to/MelissaHart-FireSpreadApp apps/
@@ -171,52 +208,79 @@ git push</pre>
   </details>
 </section>
 
+<section id="gallery">
+  <div class="step-head"><div class="num" style="background:var(--deep)">&#9733;</div><h2>Gallery</h2></div>
+  <p class="lead">Apps built at the workshop. Click one to open it.</p>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search by title, team or description" aria-label="Search apps">
+    <span class="count" id="count"></span>
+  </div>
+  <div class="grid" id="grid"></div>
+</section>
+
 </main>
 
 <footer class="wrap">
-  W21C AI workshop. Built following the workflow in Sen Gupta (2026), “Every scientist a modeller”, <em>Methods in Ecology and Evolution</em>.
+  W21C AI workshop. Questions: <a href="mailto:a.sengupta@unsw.edu.au">a.sengupta@unsw.edu.au</a>.
+  Data: ERA5 (Copernicus Climate Change Service) and GPCC (Deutscher Wetterdienst, via NOAA PSL).
 </footer>
 
+<script type="application/json" id="projects-data">{"cats":[{"key":"first","name":"From first principles"},{"key":"rules","name":"Rules and agents"},{"key":"paper","name":"From paper to simulation"},{"key":"data","name":"Working with real data"}],"apps":[{"n":1,"cat":"first","title":"Planetary energy balance","brief":"Build a teaching tool that explains why Earth is the temperature it is. Start with a bare rock planet, where sunlight absorbed is balanced by infrared radiated to space (about 255 K). Then add a single atmospheric layer that absorbs the surface's infrared and re-emits it both up and down, and show why the surface warms.","adjust":["Solar constant","Albedo","Emissivity of the atmospheric layer","Number of layers","Planet presets (Earth, Mars, Venus, Moon)"],"further":["Add more layers, or let each layer absorb only part of the infrared (emissivity below 1)","Add heat capacity so you can watch the planet warm up over time","Try the Moon and explain why such a simple model gets it so wrong","Or come up with your own additions"],"data":[],"papers":[]},{"n":2,"cat":"first","title":"Ice-albedo and snowball Earth","brief":"Build an energy balance model in which the planet becomes more reflective as it cools and ice spreads. Start with a single global temperature, then split the planet into latitude bands with heat carried from the tropics to the poles (Budyko 1969; North 1975). Turn the Sun down slowly until the planet freezes over, then turn it back up. Does the climate come back the way it went? The aim is to show feedbacks, tipping points and hysteresis.","adjust":["Solar input, and how fast it changes","Albedo of ice and of ice-free surface","Temperature at which ice forms","Strength of heat transport","Heat capacity"],"further":["Animate the ice edge on a globe","Compare Budyko's and North's ways of moving heat between latitudes","Add a seasonal cycle of sunlight","Or come up with your own additions"],"data":[],"papers":[{"text":"Budyko (1969) Tellus","url":"https://www.atmosp.physics.utoronto.ca/~dbj/PHY392/Budyko1969.pdf"},{"text":"North (1975) J. Atmos. Sci.","url":"https://doi.org/10.1175/1520-0469(1975)032%3C2033:TOEBCM%3E2.0.CO;2"}]},{"n":3,"cat":"first","title":"Radiative-convective column","brief":"Build a single column of atmosphere, from the ground to the top, and work out its temperature profile. With radiation alone (a “grey” atmosphere that absorbs all infrared wavelengths equally), the surface comes out far too hot and the lower atmosphere would overturn. Add a simple rule for convection, which mixes heat upward whenever the profile gets too steep, and watch a troposphere form. Then add more greenhouse gas, which in a grey model means making the layers more opaque to infrared.","adjust":["Total greenhouse gas (infrared optical depth)","How the absorber is spread with height","Critical lapse rate","Solar input and albedo","Number of levels","Convection on or off"],"further":["Double the greenhouse gas: how much warming survives convection?","Put most of the absorber near the surface (like water vapour)","Absorb some sunlight high up (like ozone) to warm the stratosphere","Or come up with your own additions"],"data":[],"papers":[]},{"n":4,"cat":"first","title":"Chaos and data assimilation","brief":"Build a toy weather model (Lorenz-96): about 40 numbers around a circle of latitude that push each other around, with forcing and friction. It runs instantly but is chaotic, like the real atmosphere, so show how two almost identical starting states drift apart. Then build a forecast system around it: run an ensemble, feed in noisy observations from a hidden “truth” run, and use an ensemble Kalman filter to keep the forecast on track.","adjust":["Forcing strength","Size of the initial error","Ensemble size","Number, spacing and noise of observations","How often observations arrive"],"further":["Thin out the observing network until the forecasts fall apart. Which observations are worth the most?","Compare the ensemble Kalman filter with simply nudging the model towards the observations","Or come up with your own additions"],"data":[],"papers":[{"text":"Lorenz (1996) Predictability: a problem partly solved","url":"https://www.cambridge.org/core/books/predictability-of-weather-and-climate/predictability-a-problem-partly-solved/3221BDE379DEB669BA52C66263AF3206"},{"text":"Evensen (1994) J. Geophys. Res.","url":"https://doi.org/10.1029/94JC00572"}]},{"n":5,"cat":"rules","title":"Bushfire spread","brief":"Build a fire spread model where you can watch a fire move across a landscape. The landscape is a grid, and each cell has a substrate (forest, grassland, fire trail, road, water ...). Fire spreads to neighbouring cells with a chance that depends on wind, slope, fuel and how dry it is. The aim is a tool that shows why some fires fizzle and others run, and how much a small change in conditions matters.","adjust":["Wind speed and direction","A substrate map you can modify","Topography","Fuel moisture","Ignition point","Ember spotting"],"further":["Add firefighters with limited crews: defend the town or contain the front?","Add houses that catch fire depending on distance to bush and embers","Let the bush regrow over many years (Drossel & Schwabl 1992)","Or come up with your own additions"],"data":[],"papers":[{"text":"Drossel & Schwabl (1992) Phys. Rev. Lett.","url":"https://doi.org/10.1103/PhysRevLett.69.1629"}]},{"n":6,"cat":"rules","title":"Daisyworld","brief":"Build Daisyworld (Watson & Lovelock 1983): an imaginary planet covered in black and white daisies competing for space. Black daisies absorb more sunlight and warm their patch, white ones reflect it and cool theirs, and both grow best at a particular temperature. As the Sun slowly brightens, the mix of daisies shifts and the planet's temperature stays almost constant, until suddenly it can't. The aim is to show how feedbacks can regulate a climate without anyone planning it.","adjust":["Solar brightness, and how fast it rises","Albedo of each daisy and of bare ground","Death rate","Best growing temperature","How much heat patches share"],"further":["Put the daisies on a grid where they seed their neighbours","Add more species, or a herbivore that eats daisies","Or come up with your own additions"],"data":[],"papers":[{"text":"Watson & Lovelock (1983) Tellus B","url":"https://www.jameslovelock.org/biological-homeostasis-of-the-global-environment-the-parable-of-daisyworld/"}]},{"n":7,"cat":"rules","title":"Warnings and trust","brief":"Build a town of people who each decide whether to act on a severe weather warning. A forecast system issues a warning when the chance of an event passes a threshold. False alarms erode people's trust, and so do missed events. Warn too readily and people stop listening; warn too rarely and events arrive unannounced. The aim is to find the warning strategy that keeps total losses lowest, and see how it depends on forecast skill and on how people behave.","adjust":["Warning threshold","Forecast skill","How fast trust is lost and regained","Cost of acting vs cost of being caught out","Size of storms"],"further":["Add interactions based on proximity: people copy their neighbours, trust rubs off, or warnings spread by word of mouth","Mix in people who never trust forecasts. How many sceptics does it take to change the outcome?","Or come up with your own additions"],"data":[],"papers":[]},{"n":8,"cat":"rules","title":"Migrating birds in real winds","brief":"Build migrating birds as agents flying through real winds (five days of ERA5, September 2009). Each bird flies at a fixed airspeed and the wind adds to its speed over the ground. Some birds hold a fixed heading, some keep re-aiming at their goal, and some angle into the crosswind. The aim is to see who gets there, how long it takes and how much the wind decides the outcome, for example on a crossing of the Tasman Sea.","adjust":["Airspeed","Flight level","Steering strategy","Departure day","Fuel reserve"],"further":["Let birds wait for a tailwind before leaving, or pick the best flight level","Add flocking, so each bird partly copies its neighbours' heading","Or come up with your own additions"],"data":[{"text":"ERA5 3D winds, 20 to 25 Sep 2009","url":"https://www.dropbox.com/scl/fo/kpw5jxocxiuqr4cf8zc6d/ADrhj95ThhtkWzEszqS0m0A?rlkey=5nc1bcozn8ypsc0nphil27626&dl=0"}],"papers":[]},{"n":9,"cat":"rules","title":"Fish shoaling","brief":"Build a shoal of fish as agents, each following a few simple rules: keep away from fish that are too close, line up with nearby fish, and move towards the rest of the group. No fish is in charge, yet the group swirls, splits and re-forms like a real shoal. Then add a predator and see how shoaling helps. The aim is to show how complex collective behaviour can emerge from simple local rules.","adjust":["Number of fish","How far each fish can see","Strength of the keep-away, line-up and come-together rules","Swimming speed and turning rate","Predator speed and hunting strategy"],"further":["Add a current or a temperature gradient so the shoal has to find comfortable water","Measure how fast a warning spreads through the shoal when one fish spots the predator","Or come up with your own additions"],"data":[],"papers":[{"text":"Reynolds (1987) Flocks, herds and schools","url":"https://doi.org/10.1145/37402.37406"},{"text":"Couzin et al. (2002) J. Theor. Biol.","url":"https://doi.org/10.1006/jtbi.2002.3065"}]},{"n":10,"cat":"paper","title":"Gill's tropical heating response","brief":"Turn Gill (1980) into a working simulation of how the tropical atmosphere responds to a patch of heating, such as the rainfall over the warm pool. The heating sends out an eastward Kelvin wave and westward Rossby waves, which settle into a familiar pattern: easterlies flowing in from the east and twin cyclones to the west. Put the heating on the equator, then move it off, and see how the pattern changes. Then switch it on from rest and watch the pattern build (Heckley & Gill 1984).","adjust":["Position of the heating (on or off the equator)","Width and strength of the heating","Damping","Rotation on or off","Time since switch-on"],"further":["Add a vertical cross-section so the Walker and Hadley-type circulations show up as closed loops","Add two heat sources (Indian Ocean and Pacific) and check that their responses simply add","Or come up with your own additions"],"data":[],"papers":[{"text":"Gill (1980) QJRMS","url":"https://doi.org/10.1002/qj.49710644905"},{"text":"Heckley & Gill (1984) QJRMS","url":"https://doi.org/10.1002/qj.49711046314"}]},{"n":11,"cat":"paper","title":"Soil moisture bucket","brief":"Build the soil “bucket” of Rodríguez-Iturbe et al. (1999). Rain arrives as random storms that fill the soil, while evaporation and drainage empty it, faster when the soil is wet. Run it for thousands of days and show how often plants are short of water. The aim is to answer questions like: does it matter to the plants if the same total rain arrives in fewer, heavier storms?","adjust":["How often storms arrive","Average storm size","Soil depth","Maximum evaporation rate","Moisture level at which plants become stressed"],"further":["Turn it into a map: one bucket per grid cell across Australia, driven by GPCC monthly rainfall from 1891 to 2019. Do the Federation and Millennium droughts appear?","Or come up with your own additions"],"data":[{"text":"GPCC monthly rainfall for Australia, 1891 to 2019","url":"https://www.dropbox.com/scl/fo/a7xw1qgq9qfdcvmaakdw9/AN7DECvgceDXzE-4mspOhnk?rlkey=3ogcgjq6o1r9n1ft063vp6o96&dl=0"}],"papers":[{"text":"Rodríguez-Iturbe et al. (1999) Proc. R. Soc. A","url":"https://doi.org/10.1098/rspa.1999.0477"}]},{"n":12,"cat":"data","title":"Lagrangian parcel tracker","brief":"Build a model that tracks parcels of air through 3D winds. Start with a made-up flow where you know the answer, then switch to five days of ERA5 winds around the September 2009 “Red Dawn” dust storm. Where did the air over Sydney come from, and where does it go next? The aim is a tool for running trajectories backwards and forwards from any point.","adjust":["Release point, height and time","Forwards or backwards","Number of parcels","Time step","Integration scheme"],"further":["Release a cloud of nearby parcels: how far can you trust one trajectory?","Give particles weight, like dust that settles. Where did the Red Dawn dust land?","Track balloons that float at a fixed height","Or come up with your own additions"],"data":[{"text":"ERA5 3D winds, 20 to 25 Sep 2009","url":"https://www.dropbox.com/scl/fo/kpw5jxocxiuqr4cf8zc6d/ADrhj95ThhtkWzEszqS0m0A?rlkey=5nc1bcozn8ypsc0nphil27626&dl=0"}],"papers":[]},{"n":13,"cat":"data","title":"Synthetic weather generator","brief":"Build a tool that generates synthetic daily temperature and rainfall that could pass for the real thing. You get 30 years of ERA5 data at five sites from Darwin to Hobart. The job is to work out which features of the series matter: the seasonal cycle, how variability changes through the year, day-to-day persistence, trends, how rain comes in wet and dry spells, and so on. Then decide how you'd tell whether your synthetic weather passes for real.","adjust":["Site","Which features are included (season, trend, persistence ...)","Wet-day threshold","Length of the synthetic record","Random seed"],"further":["Link temperature to rainfall (wet days are cooler)","Move to hourly data, with its daily cycle","Ask how often a 1-in-100-year event turns up in a century","Or come up with your own additions"],"data":[{"text":"ERA5 daily and hourly series at 5 sites, 1991 to 2020","url":"https://www.dropbox.com/scl/fo/4tqaflb8qzwgvuek6f1gm/AIWtaHek63BoBS5osWvhJnk?rlkey=gw4do1wuzzf8vb3dii11avbgx&dl=0"}],"papers":[]},{"n":14,"cat":"data","title":"Is that trend real?","brief":"Build an explainer that shows what a “statistically significant trend” really means, using random simulation (Monte Carlo) rather than formulas. Generate thousands of series with no trend at all, fit a trend line to each, and see how often a large trend appears by chance. Then show how that changes when the record is short or when neighbouring time steps are correlated. Finally, put a real record through the same test.","adjust":["Record length","Size of the noise","How correlated neighbouring time steps are","Size of a real trend added","Number of random trials","Significance level"],"further":["Test for trends at hundreds of grid points at once and count how many come out “significant” by chance","Compare your Monte Carlo answer with the textbook formula","Or come up with your own additions"],"data":[{"text":"ERA5 daily and hourly series at 5 sites, 1991 to 2020","url":"https://www.dropbox.com/scl/fo/4tqaflb8qzwgvuek6f1gm/AIWtaHek63BoBS5osWvhJnk?rlkey=gw4do1wuzzf8vb3dii11avbgx&dl=0"},{"text":"GPCC monthly rainfall for Australia, 1891 to 2019","url":"https://www.dropbox.com/scl/fo/a7xw1qgq9qfdcvmaakdw9/AN7DECvgceDXzE-4mspOhnk?rlkey=3ogcgjq6o1r9n1ft063vp6o96&dl=0"}],"papers":[]},{"n":15,"cat":"data","title":"Composites and significance","brief":"Build a tool that composites Australian rainfall maps over El Niño, La Niña or positive and negative SAM years (find the climate indices yourself), and then shows which parts of the pattern you can believe. The aim is to make the difference between a real signal and chance visible.","adjust":["Climate index and threshold","Season","Lag","Type of significance test","Correction for testing many grid points"],"further":["Shuffle the years at random a thousand times. How often does chance give a pattern as strong as the real one?","Compare composites for different seasons, or for El Niño and positive SAM together","Or come up with your own additions"],"data":[{"text":"GPCC monthly rainfall for Australia, 1891 to 2019","url":"https://www.dropbox.com/scl/fo/a7xw1qgq9qfdcvmaakdw9/AN7DECvgceDXzE-4mspOhnk?rlkey=3ogcgjq6o1r9n1ft063vp6o96&dl=0"}],"papers":[]}]}</script>
 <script>
   // Change these two lines if the repository moves.
   const OWNER = "alexsengupta", REPO = "w21c-ai-apps";
-
   const site = `https://${OWNER}.github.io/${REPO}/`;
-  document.getElementById("repo-link").href = `https://github.com/${OWNER}/${REPO}`;
-  document.getElementById("apps-link").href = `https://github.com/${OWNER}/${REPO}/tree/main/apps`;
+  document.getElementById("upload-link").href = `https://github.com/${OWNER}/${REPO}/upload/main/apps`;
   document.getElementById("url-example").textContent = `${site}apps/MelissaHart-FireSpreadApp/`;
-
-  const grid = document.getElementById("grid"), count = document.getElementById("count"), q = document.getElementById("q");
-  let apps = [];
 
   function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
+  // ---- projects accordion
+  const P = JSON.parse(document.getElementById("projects-data").textContent);
+  const catColour = { first: "var(--teal)", rules: "var(--rust)", paper: "var(--blue)", data: "var(--amber)" };
+  document.getElementById("projects").innerHTML = P.cats.map(c => {
+    const items = P.apps.filter(a => a.cat === c.key).map(a => {
+      const links = [];
+      if (a.data.length) links.push(`<div><b>Data:</b> ${a.data.map(d => `<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.text)}</a>`).join("; ")}</div>`);
+      if (a.papers.length) links.push(`<div><b>Papers:</b> ${a.papers.map(d => `<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.text)}</a>`).join("; ")}</div>`);
+      return `<details class="proj" id="p${a.n}">
+        <summary><span class="pn" style="color:${catColour[a.cat]}">${a.n}</span><span class="pt">${esc(a.title)}</span></summary>
+        <div class="pbody">
+          <p>${esc(a.brief)}</p>
+          <h4>Things you might let the user adjust</h4>
+          <ul class="tight">${a.adjust.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+          <h4>Take your app further</h4>
+          <ul class="tight">${a.further.map((t, i, arr) => `<li${i === arr.length - 1 ? ' style="font-style:italic"' : ""}>${esc(t)}</li>`).join("")}</ul>
+          ${links.length ? `<div class="links">${links.join("")}</div>` : ""}
+        </div></details>`;
+    }).join("");
+    return `<div class="cat" style="color:${catColour[c.key]}">${esc(c.name)}</div>${items}`;
+  }).join("");
+  // open a project if the address ends in #p5 etc.
+  const h = location.hash.match(/^#p(\d+)$/); if (h) { const d = document.getElementById("p" + h[1]); if (d) { d.open = true; d.scrollIntoView(); } }
+
+  // ---- gallery
+  const grid = document.getElementById("grid"), count = document.getElementById("count"), q = document.getElementById("q");
+  let apps = [];
   function render() {
     const term = q.value.trim().toLowerCase();
     const shown = apps.filter(a => !term || [a.title, a.author, a.description, a.folder].join(" ").toLowerCase().includes(term));
     count.textContent = apps.length ? `${shown.length} of ${apps.length} apps` : "";
-    if (!apps.length) {
-      grid.innerHTML = `<div class="empty">No apps yet. Yours could be the first: see <a href="#add">Add your app</a>.</div>`;
-      return;
-    }
+    if (!apps.length) { grid.innerHTML = `<div class="empty">No apps yet. Yours could be the first.</div>`; return; }
     if (!shown.length) { grid.innerHTML = `<div class="empty">No apps match “${esc(q.value)}”.</div>`; return; }
     grid.innerHTML = shown.map(a => `
       <a class="card" href="${esc(a.url)}">
         <h3>${esc(a.title)}</h3>
         <div class="by">${esc(a.author)}</div>
         <p>${esc(a.description || "No description yet.")}</p>
-        ${a.name_ok ? "" : `<div class="warn">Folder name should be YourName-AppName, with no spaces.</div>`}
-        <div class="open">Open &rsaquo;</div>
+        ${a.name_ok ? "" : `<div class="warn">Folder name should be Name-AppName, with no spaces.</div>`}
       </a>`).join("");
   }
-
   q.addEventListener("input", render);
   fetch("apps.json", { cache: "no-store" })
     .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(data => { apps = data.sort((a, b) => a.title.localeCompare(b.title)); render(); })
-    .catch(() => {
-      grid.innerHTML = `<div class="empty">The app list hasn't been built yet. It is made automatically each time something is uploaded, so check back in a minute.</div>`;
-    });
+    .catch(() => { grid.innerHTML = `<div class="empty">The app list hasn't been built yet. It is made automatically after each upload.</div>`; });
 </script>
 </body>
 </html>
