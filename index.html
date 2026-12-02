@@ -26,8 +26,11 @@
     padding: 10px 12px; font-size: 15px; line-height: 1.25; }
   nav.steps-nav a b { display: block; font-size: 13px; color: #9FC3BC; font-weight: 600; }
   nav.steps-nav a:hover { background: #2A6C63; }
-  .talk-link { margin: 18px 0 0; font-size: 15px; color: #CFE0DB; }
-  .talk-link a { color: #fff; font-weight: 600; }
+  .title-row { display: flex; align-items: center; gap: 14px 22px; flex-wrap: wrap; margin: 0 0 8px; }
+  .title-row h1 { margin: 0; }
+  .talk-btn { display: inline-block; background: #FBEFD9; color: #14403A; text-decoration: none; font-weight: 700;
+    font-size: 16px; padding: 9px 18px; border-radius: 999px; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+  .talk-btn:hover { background: #F6D9A8; color: #14403A; }
   section { padding: 44px 0 4px; scroll-margin-top: 8px; }
   .step-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
   .num { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--teal); color: #fff;
@@ -100,7 +103,10 @@
 
 <header>
   <div class="wrap">
-    <h1>W21C AI workshop</h1>
+    <div class="title-row">
+      <h1>W21C AI workshop</h1>
+      <a class="talk-btn" href="talk/">Gen AI in Research: background &rarr;</a>
+    </div>
     <p>Build a simulation or explainer with AI, check that it's right, and share it. Four steps:</p>
     <nav class="steps-nav">
       <a href="#team"><b>Step 1</b>Make a team</a>
@@ -109,7 +115,6 @@
       <a href="#upload"><b>Step 4</b>Upload it</a>
       <a href="#gallery"><b>See</b>The gallery</a>
     </nav>
-    <p class="talk-link">From the talk: <a href="talk/">Gen AI in Research, as a page to read later &rarr;</a></p>
   </div>
 </header>
 

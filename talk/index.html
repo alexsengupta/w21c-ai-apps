@@ -133,6 +133,11 @@
   .apps a:hover { border-color: var(--teal); box-shadow: 0 4px 14px rgba(20,64,58,.12); }
   .apps b { display: block; color: var(--deep); font-family: var(--serif); font-size: 19px; }
   .apps span { font-size: 15px; color: var(--muted); }
+  h4.cat { font: 700 13px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--rust); margin: 26px 0 0; }
+
+  .app-btn { display: inline-block; background: var(--teal); color: #fff; text-decoration: none; font-weight: 700;
+    padding: 10px 20px; border-radius: 999px; margin: 4px 0 18px; box-shadow: 0 2px 8px rgba(20,64,58,.25); }
+  .app-btn:hover { background: var(--deep); color: #fff; }
 
   /* worked example steps */
   .wstep { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 0 24px; border-top: 1px solid var(--line); padding: 26px 0 6px; }
@@ -285,21 +290,7 @@
     <div class="n">1</div>
     <div>
       <h3>Your ideas go first: don't become a sheep</h3>
-      <div class="habit-art">
-        <div>
-          <p>Every substantive request to AI should start from your thinking: your interpretation, your argument, your analysis plan, not the AI's. The gap between your version and the AI's is where the learning happens. If everyone prompts the same model the same way, everyone converges on the same answer.</p>
-        </div>
-        <svg viewBox="0 0 260 150" role="img" aria-label="Illustrative chart of next-word probabilities after 'The cat sat on the': mat is most likely, then chair, with 'if' and 'carrot' very unlikely">
-          <text x="0" y="14" font-size="13" fill="#B8482B" font-style="italic">The cat sat on the…</text>
-          <g font-size="13" fill="#1B2A2F">
-            <text x="0" y="44">mat</text><rect x="54" y="32" width="170" height="16" rx="3" fill="#1F7A72"/>
-            <text x="0" y="72">chair</text><rect x="54" y="60" width="78" height="16" rx="3" fill="#1F7A72" opacity=".75"/>
-            <text x="0" y="100">if</text><rect x="54" y="88" width="6" height="16" rx="2" fill="#1F7A72" opacity=".5"/>
-            <text x="0" y="128">carrot</text><rect x="54" y="116" width="3" height="16" rx="1" fill="#1F7A72" opacity=".5"/>
-          </g>
-          <text x="54" y="148" font-size="11" fill="#5F7078">likelihood of the next word (illustrative)</text>
-        </svg>
-      </div>
+      <p>Every substantive request to AI should start from your thinking: your interpretation, your argument, your analysis plan, not the AI's. The gap between your version and the AI's is where the learning happens. If everyone prompts the same model the same way, everyone converges on the same answer.</p>
       <div class="example"><b>Example</b>
         <p>Before asking AI “what drove the extreme fire weather of Black Summer 2019–20?”, write down your own candidate drivers (for example the positive Indian Ocean Dipole, the negative SAM, the preceding drought and the warming trend) and the analysis that would separate them. Then ask AI what you've missed.</p>
         <p>Do the same with a grant: if you let AI frame your aims, you get the same “critical knowledge gap” pitch as every other applicant, and assessors read dozens of them.</p>
@@ -312,23 +303,10 @@
     <div class="n">2</div>
     <div>
       <h3>Prompt for criticism, not for sycophancy</h3>
-      <div class="habit-art">
-        <div>
-          <p>Frame prompts to invite disagreement. AI is sycophantic by default, so structure prompts to counter that.</p>
-          <div class="example"><b>Example</b>
-            <div class="swap"><span>Instead of</span><q>Is my DECRA proposal strong?</q><span>try</span><q>You are a sceptical assessor. What are the three weakest points in this proposal, and what question would you most want the applicant to answer?</q></div>
-            <p><b>Tip:</b> present the work as someone else's. Models are less flattering when they don't think it's yours.</p>
-          </div>
-        </div>
-        <svg viewBox="0 0 260 130" role="img" aria-label="Illustrative chart of replies to 'What do you think of my argument?': 'It's great!' is by far the most likely, 'I can see some problems' much less, 'Find another job' least">
-          <text x="0" y="14" font-size="13" fill="#B8482B" font-style="italic">What do you think of my argument…</text>
-          <g font-size="13" fill="#1B2A2F">
-            <text x="0" y="46">It's great!</text><rect x="120" y="34" width="130" height="16" rx="3" fill="#3F5F8A"/>
-            <text x="0" y="76">I can see some problems</text><rect x="160" y="64" width="22" height="16" rx="3" fill="#3F5F8A" opacity=".75"/>
-            <text x="0" y="106">Find another job</text><rect x="120" y="94" width="6" height="16" rx="2" fill="#3F5F8A" opacity=".5"/>
-          </g>
-          <text x="0" y="128" font-size="11" fill="#5F7078">likelihood of each reply (illustrative)</text>
-        </svg>
+      <p>Frame prompts to invite disagreement. AI is sycophantic by default, so structure prompts to counter that.</p>
+      <div class="example"><b>Example</b>
+        <div class="swap"><span>Instead of</span><q>Is my DECRA proposal strong?</q><span>try</span><q>You are a sceptical assessor. What are the three weakest points in this proposal, and what question would you most want the applicant to answer?</q></div>
+        <p><b>Tip:</b> present the work as someone else's. Models are less flattering when they don't think it's yours.</p>
       </div>
     </div>
   </div>
@@ -490,22 +468,15 @@
 <section id="apps" class="prose">
   <p class="part">Part 5</p>
   <h2>Apps for teaching and research</h2>
-  <p>Interactive simulations and tools built with AI, each a single web page. Click any of them to try it.</p>
-  <div class="apps">
-    <a href="https://www.timesareachangin.com/simulations/monte_carlo_simulation/mc_simulations_block.html?length=431&amp;stdDev=2.2&amp;trend=0.0033&amp;autoCorr=0.83&amp;bootstrapMethod=block&amp;randomSeed=0.21154235321420056"><b>Bootstrap statistical tests</b><span>Is that trend real? Monte Carlo and block bootstrap</span></a>
-    <a href="https://www.timesareachangin.com/simulations/stommel_model/index.html"><b>Western boundary currents</b><span>The Stommel model</span></a>
-    <a href="https://www.timesareachangin.com/simulations/counterintuitive_correlations/correlation_madness.html"><b>Sea-ice correlations</b><span>When correlations mislead</span></a>
-    <a href="https://www.timesareachangin.com/simulations/flocking/boids_demo.html"><b>Agent-based shoaling</b><span>Collective behaviour from simple rules</span></a>
-    <a href="https://www.timesareachangin.com/MarineHeatwaves/all_mhw.html"><b>Paper sorter</b><span>Browse the marine heatwave literature</span></a>
-    <a href="https://www.timesareachangin.com/simulations/MHW_acceleration/mhw_acceleration.html"><b>MHW explainer</b><span>Are marine heatwaves accelerating?</span></a>
-    <a href="https://object-store.rc.nectar.org.au/v1/AUTH_d512c403a65b49c0929e1b6d5765520a/australian-gliders/glider_map.html"><b>Australian glider deployments</b><span>430 IMOS ocean glider missions</span></a>
-  </div>
+  <p>Interactive simulations and tools built with AI, each one a web page. Three are shown in more detail here (the reef lagoon model is in <a href="#lagoon">Part 6</a>), followed by the full collection.</p>
 
-  <h4>Lagrangian particle tracker</h4>
+  <h3>Lagrangian particle tracker</h3>
+  <p>Release virtual drifters anywhere around Australia and run them forwards or backwards in time through OSCAR ocean currents.</p>
+  <a class="app-btn" href="http://203.101.229.0/aus">Open the particle tracker &rarr;</a>
   <div class="pair">
     <figure>
       <div class="frame"><img src="media/lagrangian-app.png" width="868" height="1020" alt="App screen: select a release location for particles on a map of Australia, with sliders for particles, release area, duration and time step" loading="lazy"></div>
-      <figcaption>Release virtual drifters anywhere around Australia and run them forwards or backwards through OSCAR ocean currents.</figcaption>
+      <figcaption>Choose a release point, the number of particles, the duration and the direction in time.</figcaption>
     </figure>
     <figure>
       <div class="frame"><video src="media/lagrangian.mp4" poster="media/lagrangian-poster.jpg" controls muted playsinline preload="none" aria-label="Screen recording of particles drifting south along the east Australian coast"></video></div>
@@ -513,7 +484,9 @@
     </figure>
   </div>
 
-  <h4>Ocean glider explorer</h4>
+  <h3>Ocean glider explorer</h3>
+  <p>Pick any of 430 Australian ocean glider deployments, follow its track, and see depth–time sections and profiles.</p>
+  <a class="app-btn" href="https://object-store.rc.nectar.org.au/v1/AUTH_d512c403a65b49c0929e1b6d5765520a/australian-gliders/glider_map.html">Open the glider explorer &rarr;</a>
   <figure>
     <a class="zoom" href="media/glider-map.png"><div class="frame"><img src="media/glider-map.png" width="1200" height="926" alt="Map of Australia with clustered counts of glider deployments around the coast" loading="lazy"></div></a>
   </figure>
@@ -525,7 +498,53 @@
       <a class="zoom" href="media/glider-profiles.png"><div class="frame"><img src="media/glider-profiles.png" width="1800" height="847" alt="Glider trajectory, depth–time section of temperature, and vertical profiles of temperature, chlorophyll and density" loading="lazy"></div></a>
     </figure>
   </div>
-  <p><a href="https://object-store.rc.nectar.org.au/v1/AUTH_d512c403a65b49c0929e1b6d5765520a/australian-gliders/glider_map.html">Open the glider explorer</a>: pick any of 430 deployments, follow its track, and see depth–time sections and profiles.</p>
+
+  <h3>The full collection</h3>
+  <p>Everything else on <a href="https://www.timesareachangin.com/academic_apps.html">my app page</a>. Click any card to open it.</p>
+
+  <h4 class="cat">Data and statistics</h4>
+  <div class="apps">
+    <a href="https://www.timesareachangin.com/simulations/seasonality/index.html"><b>Ocean SST explorer</b><span>Seasonal cycles of sea surface temperature</span></a>
+    <a href="https://www.timesareachangin.com/apps/mhw/index.html"><b>Marine heatwave acceleration</b><span>Why heatwave days accelerate under steady, linear warming</span></a>
+    <a href="https://www.timesareachangin.com/apps/monte-carlo/index.html"><b>Is that trend real?</b><span>Monte Carlo significance testing, three resampling methods</span></a>
+    <a href="https://www.timesareachangin.com/teaching_content/overfitting/overfitting_app.html"><b>Overfitting explorer</b><span>Overfitting and spurious skill</span></a>
+    <a href="https://www.timesareachangin.com/simulations/counterintuitive_correlations/correlation_madness.html"><b>Correlation madness</b><span>Winds and sea-ice: local versus summed correlations</span></a>
+    <a href="https://www.timesareachangin.com/simulations/syntheticSST/web_app/index.html"><b>Synthetic SST generator</b><span>Make synthetic sea surface temperature series</span></a>
+    <a href="https://www.timesareachangin.com/MarineHeatwaves/all_mhw.html"><b>Marine heatwave paper browser</b><span>Search and sort the marine heatwave literature</span></a>
+  </div>
+
+  <h4 class="cat">Conceptual models</h4>
+  <div class="apps">
+    <a href="https://www.timesareachangin.com/apps/coral-heat-lab/index.html"><b>Coral heat-stress lab</b><span>Heat a virtual coral and see why it bleaches (Pfab et al. 2024)</span></a>
+    <a href="https://www.timesareachangin.com/Carbonator.html"><b>Carbonator</b><span>A simple climate model</span></a>
+    <a href="https://www.timesareachangin.com/simulations/predator_prey/pred_prey_model.html"><b>Predator–prey</b><span>Interactive predator–prey model</span></a>
+    <a href="https://www.timesareachangin.com/simulations/stommel_model/index.html"><b>Stommel basin model</b><span>Why ocean basins have western boundary currents</span></a>
+    <a href="https://www.timesareachangin.com/simulations/estuary/index.html"><b>Estuarine dynamics</b><span>Estuary model simulators</span></a>
+    <a href="http://203.101.229.0/gbr"><b>Lagrangian floats (GBR)</b><span>The particle tracker for the Great Barrier Reef</span></a>
+    <a href="http://203.101.229.0/aragonite/"><b>Acidification projections</b><span>Future aragonite saturation</span></a>
+  </div>
+
+  <h4 class="cat">Agent-based models</h4>
+  <div class="apps">
+    <a href="https://www.timesareachangin.com/apps/flocking/index.html"><b>Schooling fish</b><span>Three local rules produce an ordered school</span></a>
+    <a href="https://www.timesareachangin.com/apps/traffic/index.html"><b>Phantom traffic jams</b><span>Why jams appear when nothing is in the way</span></a>
+    <a href="https://www.timesareachangin.com/apps/schelling/index.html"><b>Schelling's town</b><span>Mild preferences, strong segregation</span></a>
+  </div>
+
+  <h4 class="cat">Teaching resources</h4>
+  <div class="apps">
+    <a href="https://www.timesareachangin.com/teaching_content/Deriving_Coriolis_Force.html"><b>Deriving the Coriolis force</b><span>A step-by-step derivation</span></a>
+    <a href="https://www.timesareachangin.com/simulations/coral_timeline_webapp/index.html"><b>Coral reef timeline</b><span>A walk through reef history</span></a>
+    <a href="https://www.timesareachangin.com/simulations/waves/w7.html"><b>Deep water waves</b><span>Wave superposition</span></a>
+  </div>
+
+  <h4 class="cat">Virtual reality</h4>
+  <div class="apps">
+    <a href="https://alexsengupta.github.io/quest/"><b>Science in VR</b><span>All the VR scenes</span></a>
+    <a href="https://alexsengupta.github.io/quest/index_energybalance.html"><b>Energy balance (VR)</b><span>Planetary energy balance in 3D</span></a>
+    <a href="https://alexsengupta.github.io/quest/index_bushfire.html"><b>Bushfire spread (VR)</b><span>Fire spreading across a landscape</span></a>
+    <a href="https://alexsengupta.github.io/quest/index_fishschool.html"><b>Fish school (VR)</b><span>Schooling fish around you</span></a>
+  </div>
 </section>
 
 <!-- ============ 6. LAGOON ============ -->
@@ -533,6 +552,7 @@
   <p class="part">Part 6</p>
   <h2>Worked example: a reef lagoon model</h2>
   <p class="lede">What drives the temperature and pH swings in a shallow coral lagoon? This follows the <a href="../#build">workshop roadmap</a> from a question to a tested app.</p>
+  <a class="app-btn" href="https://www.timesareachangin.com/simulations/coral_reef_pH/reef_bathtub.html#scene">Open the reef bathtub model &rarr;</a>
 
   <div class="wstep">
     <div class="tag">Articulate the model<a href="../#build">Roadmap steps 5–7</a></div>
@@ -644,11 +664,13 @@
         </figure>
         <figure>
           <div class="frame"><video src="media/lagoon.mp4" poster="media/lagoon-poster.jpg" controls muted playsinline preload="none" aria-label="Screen recording of the reef bathtub model: the tide floods and drains the lagoon over a day while pH rises and falls"></video></div>
-          <figcaption>The finished “reef bathtub” model running.</figcaption>
+          <figcaption>The finished “reef bathtub” model running. <a href="https://www.timesareachangin.com/simulations/coral_reef_pH/reef_bathtub.html#scene">Try it yourself</a>.</figcaption>
         </figure>
       </div>
     </div>
   </div>
+
+  <p style="margin-top:10px"><a class="app-btn" href="https://www.timesareachangin.com/simulations/coral_reef_pH/reef_bathtub.html#scene">Open the reef bathtub model &rarr;</a></p>
 
   <div class="cta">
     <h2>Your turn</h2>
