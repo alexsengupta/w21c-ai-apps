@@ -26,7 +26,10 @@
   .mast-in { max-width: 1240px; margin: 0 auto; padding: 18px 16px 0; display: flex; justify-content: space-between;
     align-items: baseline; gap: 12px; flex-wrap: wrap; font-size: 15px; }
   .mast-in b { font-family: var(--serif); color: var(--deep); font-size: 17px; }
-  .hero { max-width: 1240px; margin: 0 auto; padding: 48px 16px 40px; }
+  .hero { max-width: 1240px; margin: 0 auto; padding: 48px 16px 40px; display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 24px 40px; align-items: end; }
+  .hero-img { width: 100%; height: auto; display: block; }
+  @media (max-width: 860px) { .hero { grid-template-columns: minmax(0, 1fr); } .hero-img { max-width: 420px; } }
   .kicker { font: 700 13px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--rust); margin: 0 0 14px; }
   .hero h1 { font-family: var(--serif); font-weight: 700; color: var(--deep); font-size: clamp(40px, 7vw, 76px);
     line-height: 1.02; margin: 0 0 18px; letter-spacing: -.01em; max-width: 14ch; }
@@ -166,10 +169,13 @@
 </div></div>
 
 <header class="hero">
+  <div>
   <p class="kicker">The talk</p>
   <h1>Gen AI in Research</h1>
   <p class="dek">How fast AI is changing, why that is a problem for building expertise, and some habits and examples for using it without losing your skills.</p>
   <p class="byline">Alex Sen Gupta · Climate Change Research Centre, UNSW · <a href="mailto:a.sengupta@unsw.edu.au">a.sengupta@unsw.edu.au</a></p>
+  </div>
+  <img class="hero-img" src="media/handshake.webp" width="1000" height="761" alt="Alex Sen Gupta shaking hands with a grey alien wearing a black T-shirt">
 </header>
 
 <div class="layout">
