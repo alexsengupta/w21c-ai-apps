@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gen AI in Research</title>
+<meta name="description" content="The W21C AI workshop talk as a page: how fast AI is moving, the core tension, five habits, worked examples and a model built from scratch.">
+<meta name="author" content="Alex Sen Gupta">
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #FBF9F4; --ink: #1B2A2F; --deep: #14403A; --muted: #5F7078; --line: #E2DED3;
+    --panel: #EEF3F1; --teal: #1F7A72; --rust: #B8482B; --amber: #A86400; --cream: #FBEFD9;
+    --serif: Cambria, Georgia, "Times New Roman", serif;
+    --sans: Calibri, "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.6 var(--sans); }
+  a { color: var(--teal); text-underline-offset: 2px; }
+  a:hover { color: var(--deep); }
+  img, video { max-width: 100%; height: auto; display: block; }
+
+  /* masthead */
+  .mast { border-bottom: 1px solid var(--line); }
+  .mast-in { max-width: 1240px; margin: 0 auto; padding: 18px 16px 0; display: flex; justify-content: space-between;
+    align-items: baseline; gap: 12px; flex-wrap: wrap; font-size: 15px; }
+  .mast-in b { font-family: var(--serif); color: var(--deep); font-size: 17px; }
+  .hero { max-width: 1240px; margin: 0 auto; padding: 48px 16px 40px; }
+  .kicker { font: 700 13px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--rust); margin: 0 0 14px; }
+  .hero h1 { font-family: var(--serif); font-weight: 700; color: var(--deep); font-size: clamp(40px, 7vw, 76px);
+    line-height: 1.02; margin: 0 0 18px; letter-spacing: -.01em; max-width: 14ch; }
+  .hero .dek { font-family: var(--serif); font-size: clamp(20px, 2.4vw, 25px); line-height: 1.4; color: var(--ink);
+    max-width: 34em; margin: 0 0 22px; }
+  .byline { color: var(--muted); font-size: 15px; margin: 0; }
+
+  /* layout */
+  .layout { max-width: 1240px; margin: 0 auto; padding: 0 16px 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  @media (min-width: 1100px) { .layout { grid-template-columns: 200px minmax(0, 1fr); } }
+  .toc { font-size: 15px; }
+  .toc ol { list-style: none; margin: 0; padding: 0; counter-reset: t; }
+  .toc li { counter-increment: t; border-top: 1px solid var(--line); }
+  .toc a { display: block; padding: 8px 0; text-decoration: none; color: var(--ink); }
+  .toc li a::before { content: counter(t) "  "; color: var(--rust); font-weight: 700; }
+  .toc a:hover { color: var(--teal); }
+  .toc .hub { margin-top: 18px; display: block; font-weight: 700; }
+  @media (min-width: 1100px) { .toc nav { position: sticky; top: 24px; } }
+  @media (max-width: 1099px) { .toc ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); column-gap: 20px; } }
+
+  article { min-width: 0; max-width: 1000px; }
+  article > section { padding-top: 56px; scroll-margin-top: 8px; }
+  article > section:first-child { padding-top: 8px; }
+  .part { font: 700 13px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--rust); margin: 0 0 10px; }
+  h2 { font-family: var(--serif); color: var(--deep); font-size: clamp(30px, 4vw, 42px); line-height: 1.1; margin: 0 0 18px; }
+  h3 { font-family: var(--serif); color: var(--deep); font-size: 25px; line-height: 1.2; margin: 40px 0 10px; }
+  h4 { font: 700 18px/1.3 var(--sans); color: var(--deep); margin: 26px 0 6px; }
+  .prose p, .prose ul, .prose ol, .prose h3, .prose h4, .measure { max-width: 700px; }
+  .prose p { margin: 0 0 14px; }
+  .prose ul, .prose ol { padding-left: 22px; margin: 0 0 14px; }
+  .prose li { margin: 5px 0; }
+  .lede { font-family: var(--serif); font-size: 22px; line-height: 1.45; color: var(--ink); }
+
+  figure { margin: 26px 0 30px; }
+  figure .frame { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+  figure a.zoom { display: block; cursor: zoom-in; }
+  figcaption { font-size: 15px; color: var(--muted); margin-top: 8px; max-width: 760px; line-height: 1.45; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .pair figure { margin: 0; }
+  .side { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; align-items: start; }
+  @media (max-width: 760px) { .pair, .side { grid-template-columns: minmax(0, 1fr); } .side .aside-img { max-width: 260px; } }
+
+  /* lists of developments */
+  dl.devs { margin: 0; max-width: 700px; }
+  dl.devs dt { font-weight: 700; color: var(--deep); margin-top: 12px; }
+  dl.devs dd { margin: 2px 0 0; }
+  .future { background: var(--cream); border-radius: 8px; padding: 14px 18px; margin: 20px 0 0; max-width: 700px; }
+  .future h4 { margin: 0 0 6px; }
+  .future p { margin: 6px 0; }
+
+  /* benchmark cards */
+  .bench { border-top: 2px solid var(--deep); padding-top: 4px; }
+
+  /* tension */
+  .tension { font-family: var(--serif); font-size: clamp(24px, 3vw, 32px); line-height: 1.3; margin: 0 0 22px; max-width: 820px; }
+  .tension em { font-style: normal; color: var(--rust); display: block; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 820px; }
+  .two div { background: var(--panel); border-radius: 8px; padding: 14px 18px; }
+  .two b { display: block; color: var(--deep); font-family: var(--serif); font-size: 20px; margin-bottom: 4px; }
+  @media (max-width: 640px) { .two { grid-template-columns: minmax(0, 1fr); } }
+
+  /* habits */
+  .habit { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 0 18px; padding: 30px 0 6px; border-top: 1px solid var(--line); }
+  .habit:first-of-type { border-top: 0; }
+  .habit .n { font: 700 54px/1 var(--serif); color: var(--rust); }
+  .habit h3 { margin: 4px 0 10px; font-size: 27px; }
+  .habit p { max-width: 680px; margin: 0 0 12px; }
+  .example { background: var(--cream); border-radius: 8px; padding: 14px 18px; margin: 10px 0 14px; max-width: 700px; }
+  .example > b { display: block; font: 700 12px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--amber); margin-bottom: 8px; }
+  .example p { margin: 0 0 8px; }
+  .example p:last-child { margin-bottom: 0; }
+  .swap { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 4px 0 8px; }
+  .swap span { font-size: 14px; color: var(--muted); padding-top: 2px; }
+  .swap q { font-style: italic; }
+  .habit-art { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; align-items: start; }
+  @media (max-width: 760px) { .habit { grid-template-columns: minmax(0, 1fr); } .habit .n { font-size: 40px; margin-bottom: 4px; } .habit-art { grid-template-columns: minmax(0, 1fr); } .habit-art svg, .habit-art img { max-width: 300px; } }
+  details.more { max-width: 700px; margin: 8px 0 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  details.more summary { cursor: pointer; padding: 10px 16px; font-weight: 700; color: var(--teal); }
+  details.more .in { padding: 0 18px 12px; font-size: 16px; }
+  details.more .in p { margin: 0 0 10px; }
+  details.more .in ul { padding-left: 20px; margin: 0 0 8px; }
+  svg text { font-family: var(--sans); }
+
+  /* chat transcripts */
+  .chat { max-width: 700px; margin: 0 0 6px; }
+  .msg { overflow-wrap: anywhere; margin: 0 0 12px; padding: 12px 16px; border-radius: 10px; font-size: 16px; line-height: 1.5; }
+  .msg .who { display: block; font: 700 12px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px; }
+  .msg p { margin: 0 0 8px; }
+  .msg p:last-child { margin: 0; }
+  .me { background: var(--panel); }
+  .me .who { color: var(--deep); }
+  .ai { background: #fff; border-left: 4px solid var(--teal); border-radius: 0 10px 10px 0; }
+  .ai .who { color: var(--teal); }
+  .msg ul { margin: 6px 0; padding-left: 20px; }
+  .msg li { margin: 4px 0; }
+  .chat-fig { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px; align-items: start; margin: 18px 0 30px; }
+  .chat-fig figure { margin: 0; }
+  @media (max-width: 860px) { .chat-fig { grid-template-columns: minmax(0, 1fr); } }
+
+  /* apps */
+  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin: 16px 0 24px; }
+  .apps a { display: block; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
+    text-decoration: none; color: var(--ink); }
+  .apps a:hover { border-color: var(--teal); box-shadow: 0 4px 14px rgba(20,64,58,.12); }
+  .apps b { display: block; color: var(--deep); font-family: var(--serif); font-size: 19px; }
+  .apps span { font-size: 15px; color: var(--muted); }
+
+  /* worked example steps */
+  .wstep { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 0 24px; border-top: 1px solid var(--line); padding: 26px 0 6px; }
+  .wstep .tag { font: 700 13px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--rust); }
+  .wstep .tag a { display: block; font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 14px; margin-top: 6px; }
+  .wstep h3 { margin: 0 0 10px; }
+  @media (max-width: 760px) { .wstep { grid-template-columns: minmax(0, 1fr); } .wstep .tag { margin-bottom: 8px; } }
+  ul.checks { list-style: none; padding: 0; max-width: 700px; }
+  ul.checks li { position: relative; padding-left: 28px; margin: 10px 0; }
+  ul.checks li::before { content: "\2713"; position: absolute; left: 0; top: 0; color: var(--teal); font-weight: 700; }
+
+  .cta { margin: 56px 0 0; background: var(--deep); color: #fff; border-radius: 10px; padding: 28px 30px; }
+  .cta h2 { color: #fff; margin: 0 0 8px; font-size: 32px; }
+  .cta p { margin: 0 0 16px; color: #CFE0DB; max-width: 620px; }
+  .btn { display: inline-block; background: #fff; color: var(--deep); text-decoration: none; border-radius: 8px; padding: 10px 18px; font-weight: 700; }
+  .btn:hover { background: var(--cream); color: var(--deep); }
+  footer { max-width: 1240px; margin: 0 auto; padding: 30px 16px 50px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer p { margin: 0 0 6px; max-width: 900px; }
+</style>
+</head>
+<body>
+
+<div class="mast"><div class="mast-in">
+  <b>W21C AI workshop</b>
+  <a href="../">&larr; Workshop hub: projects, roadmap and app gallery</a>
+</div></div>
+
+<header class="hero">
+  <p class="kicker">The talk</p>
+  <h1>Gen AI in Research</h1>
+  <p class="dek">How fast AI is changing, why that is a problem for building expertise, and some habits and examples for using it without losing your skills.</p>
+  <p class="byline">Alex Sen Gupta · Climate Change Research Centre, UNSW · <a href="mailto:a.sengupta@unsw.edu.au">a.sengupta@unsw.edu.au</a></p>
+</header>
+
+<div class="layout">
+
+<aside class="toc"><nav aria-label="Contents">
+  <ol>
+    <li><a href="#pace">How fast is AI changing?</a></li>
+    <li><a href="#tension">The core tension</a></li>
+    <li><a href="#habits">Five habits</a></li>
+    <li><a href="#practice">What it looks like in practice</a></li>
+    <li><a href="#apps">Apps for teaching and research</a></li>
+    <li><a href="#lagoon">Worked example: a reef lagoon model</a></li>
+  </ol>
+  <a class="hub" href="../">Workshop hub &rarr;</a>
+</nav></aside>
+
+<article>
+
+<!-- ============ 1. PACE ============ -->
+<section id="pace" class="prose">
+  <p class="part">Part 1</p>
+  <h2>How fast is AI changing?</h2>
+  <p class="lede">Part of the progress is simply scale: more computing power, bigger models and more training data. Since 2010 the compute used to train the largest models has grown about five-fold every year.</p>
+
+  <figure>
+    <a class="zoom" href="media/scaling.png"><div class="frame"><img src="media/scaling.png" width="1999" height="1125" alt="Three log-scale charts from 1980 to 2026 of training compute, parameters and training data for notable AI models. Since 2010 compute grows about 4.9 times a year, parameters 2.1 times and data 2.3 times; a grey band from 2023 marks where frontier labs mostly withhold details." loading="lazy"></div></a>
+    <figcaption>Growth rates are fits to the models that were in the top 10 when released. The grey band starts with the GPT-4 report (March 2023), the first major release to give no size, compute or training data; the trend lines stop there because what is disclosed after that is no longer representative. Data: Epoch AI, <a href="https://epoch.ai/data/ai-models">Data on AI models</a> (CC BY 4.0).</figcaption>
+  </figure>
+
+  <h3>It isn't only scale</h3>
+  <div class="side">
+    <div>
+      <dl class="devs">
+        <dt>Transformer (2017)</dt>
+        <dd>A design that lets a model weigh every word against every other, all at once, so it can train in parallel on vast amounts of text.</dd>
+        <dt>Reinforcement learning from human feedback (2022)</dt>
+        <dd>Fine-tuning on good answers and human ratings: the dawn of ChatGPT.</dd>
+        <dt>Reasoning models (2024 on)</dt>
+        <dd>Shown worked solutions, then rewarded for correct answers on checkable problems, so they learn to reason step by step.</dd>
+        <dt>Agents (2024–26)</dt>
+        <dd>Models run code, search, check their own work and iterate.</dd>
+        <dt>Efficiency gains</dt>
+        <dd>Better data, mixture-of-experts and distillation (small models learning from big ones). Together these halve the compute needed for the same performance roughly every 8 months.</dd>
+      </dl>
+      <div class="future">
+        <h4>Future avenues</h4>
+        <p><b>AI editing AI:</b> large models reading and directly rewriting the weights of smaller ones, with no training.</p>
+        <p><b>Looped transformers:</b> models that “think” by re-running their own layers, getting more from fewer parameters.</p>
+      </div>
+    </div>
+    <img class="aside-img" src="media/ai-editing-ai.jpg" width="700" height="1050" alt="Illustration of a large robot adjusting the weights of a smaller robot" loading="lazy">
+  </div>
+
+  <h3>Benchmarks: what can it actually do?</h3>
+  <p>Benchmarks are imperfect, but three very different ones tell the same story: tests designed to last years are being saturated in months.</p>
+
+  <div class="bench">
+    <h4>Humanity's Last Exam (HLE-Diamond)</h4>
+    <p>Expert-written questions across maths, science and the humanities, each with a short answer that can be checked, and no web search allowed. HLE-Diamond is a cleaned-up set of 1,000 questions with the wrong or ambiguous answers removed. When the original exam appeared in early 2025 the best models scored under 10%; by late 2026 the best score about three quarters.</p>
+  </div>
+  <figure>
+    <a class="zoom" href="media/hle-diamond.png"><div class="frame"><img src="media/hle-diamond.png" width="1600" height="701" alt="Chart of AI accuracy on HLE-Diamond from November 2024 to November 2026, rising from a few percent to about 75 percent" loading="lazy"></div></a>
+    <figcaption>Source: CAIS AI Dashboard. About the benchmark: <a href="https://lastexam.ai/">lastexam.ai</a>.</figcaption>
+  </figure>
+
+  <div class="bench">
+    <h4>ARC-AGI: puzzles that are easy for people</h4>
+    <p><b>ARC-AGI-1 (2019).</b> Created by François Chollet to test reasoning on new problems rather than knowledge. Each puzzle shows a few examples of a coloured grid being transformed; you work out the rule and apply it to a new grid. Easy for people, and it resisted AI for five years. It's now essentially solved, with the best systems at about 98.5%.</p>
+    <p><b>ARC-AGI-2 (2025).</b> The same format, made harder: rules with several steps, symbols whose meaning depends on context, and rules that interact. Every task was checked as solvable by people, and the human panel scores 98% or better. The best AI went from a few percent at launch to about 96% by late 2026.</p>
+    <p><b>ARC-AGI-3 (2026).</b> A change of format: short interactive games with no instructions. An agent sees only the screen and has to discover the controls, the rules and the goal by experimenting, the way a person picks up a new game. The best AI went from about 0% to about 81% within a year, against people who complete the games easily.</p>
+  </div>
+  <div class="pair">
+    <figure>
+      <a class="zoom" href="media/arc1.png"><div class="frame"><img src="media/arc1.png" width="1600" height="900" alt="ARC-AGI-1 example: three small coloured grids each transformed into a larger grid, and a fourth grid to solve" loading="lazy"></div></a>
+      <figcaption>An ARC-AGI-1 puzzle: work out the rule from three examples.</figcaption>
+    </figure>
+    <figure>
+      <a class="zoom" href="media/arc3.png"><div class="frame"><img src="media/arc3.png" width="1600" height="900" alt="ARC-AGI-3 illustration: four frames of a simple grid game showing start, experiment, discover and goal" loading="lazy"></div></a>
+      <figcaption>ARC-AGI-3: learn a game with no instructions (illustration).</figcaption>
+    </figure>
+  </div>
+  <figure>
+    <a class="zoom" href="media/arc-progress.png"><div class="frame"><img src="media/arc-progress.png" width="1600" height="900" alt="Best AI score over time on ARC-AGI-1, 2 and 3 from 2024 to 2026, each climbing towards the human panel range" loading="lazy"></div></a>
+    <figcaption>Best AI score so far on each version. Data: <a href="https://arcprize.org/leaderboard">ARC Prize leaderboard</a>, accessed 30 Nov 2026; dates are leaderboard entry dates.</figcaption>
+  </figure>
+
+  <div class="bench">
+    <h4>METR: how long a task can AI finish on its own?</h4>
+    <p>METR measures the length of software tasks, timed by how long they take a skilled person, that a model can complete half the time. That length has doubled roughly every seven months, from seconds for GPT-2 to many hours now. The current task suite runs out above about 16 hours, so the newest points are uncertain.</p>
+  </div>
+  <figure>
+    <a class="zoom" href="media/metr.png"><div class="frame"><img src="media/metr.png" width="1600" height="841" alt="Chart of the length of software tasks AI models complete 50 percent of the time, near zero from GPT-2 in 2019 to GPT-4 in 2023, then curving up to about 12 hours for Claude Opus 4.6 in early 2026, with an early Claude Mythos Preview point above 16 hours" loading="lazy"></div></a>
+    <figcaption>Source: <a href="https://metr.org/">METR</a>. Measurements above 16 hours are unreliable with the current task suite.</figcaption>
+  </figure>
+</section>
+
+<!-- ============ 2. TENSION ============ -->
+<section id="tension" class="prose">
+  <p class="part">Part 2</p>
+  <h2>The core tension</h2>
+  <p class="tension">AI knocks down the barriers to producing expert-level work. <em>Those barriers are where we develop skills and understanding.</em></p>
+  <figure style="margin-top:0">
+    <div class="frame" style="max-width:820px"><img src="media/tension.png" width="1372" height="659" alt="A balance scale. Left pan, 'Don't use it': you may fall behind as employers, funders and reviewers assume fluency. Right pan, 'Use it carelessly': skip the struggle, and expertise can quietly erode." loading="lazy"></div>
+  </figure>
+  <figure>
+    <div class="frame" style="max-width:760px"><img src="media/labour.jpg" width="1200" height="800" alt="Cartoon: on the left, 'The old way: hard work and learning', a man squatting a heavy barbell labelled knowledge and effort; on the right, 'The new way: AI exoskeleton', a relaxed man in a robotic suit lifting 1000 kg weights while eating chips" loading="lazy"></div>
+    <figcaption>Labour is learning. The exoskeleton lifts the weight, but it doesn't build the muscle.</figcaption>
+  </figure>
+</section>
+
+<!-- ============ 3. HABITS ============ -->
+<section id="habits" class="prose">
+  <p class="part">Part 3</p>
+  <h2>Five habits</h2>
+  <p>Ways of working with AI that keep the thinking yours.</p>
+
+  <div class="habit">
+    <div class="n">1</div>
+    <div>
+      <h3>Your ideas go first: don't become a sheep</h3>
+      <div class="habit-art">
+        <div>
+          <p>Every substantive request to AI should start from your thinking: your interpretation, your argument, your analysis plan, not the AI's. The gap between your version and the AI's is where the learning happens. If everyone prompts the same model the same way, everyone converges on the same answer.</p>
+        </div>
+        <svg viewBox="0 0 260 150" role="img" aria-label="Illustrative chart of next-word probabilities after 'The cat sat on the': mat is most likely, then chair, with 'if' and 'carrot' very unlikely">
+          <text x="0" y="14" font-size="13" fill="#B8482B" font-style="italic">The cat sat on the…</text>
+          <g font-size="13" fill="#1B2A2F">
+            <text x="0" y="44">mat</text><rect x="54" y="32" width="170" height="16" rx="3" fill="#1F7A72"/>
+            <text x="0" y="72">chair</text><rect x="54" y="60" width="78" height="16" rx="3" fill="#1F7A72" opacity=".75"/>
+            <text x="0" y="100">if</text><rect x="54" y="88" width="6" height="16" rx="2" fill="#1F7A72" opacity=".5"/>
+            <text x="0" y="128">carrot</text><rect x="54" y="116" width="3" height="16" rx="1" fill="#1F7A72" opacity=".5"/>
+          </g>
+          <text x="54" y="148" font-size="11" fill="#5F7078">likelihood of the next word (illustrative)</text>
+        </svg>
+      </div>
+      <div class="example"><b>Example</b>
+        <p>Before asking AI “what drove the extreme fire weather of Black Summer 2019–20?”, write down your own candidate drivers (for example the positive Indian Ocean Dipole, the negative SAM, the preceding drought and the warming trend) and the analysis that would separate them. Then ask AI what you've missed.</p>
+        <p>Do the same with a grant: if you let AI frame your aims, you get the same “critical knowledge gap” pitch as every other applicant, and assessors read dozens of them.</p>
+      </div>
+      <img src="media/sheep.png" width="900" height="238" alt="Silhouettes of human evolution ending in a person at a computer and then a sheep" style="max-width:min(420px, 100%); opacity:.9" loading="lazy">
+    </div>
+  </div>
+
+  <div class="habit">
+    <div class="n">2</div>
+    <div>
+      <h3>Prompt for criticism, not for sycophancy</h3>
+      <div class="habit-art">
+        <div>
+          <p>Frame prompts to invite disagreement. AI is sycophantic by default, so structure prompts to counter that.</p>
+          <div class="example"><b>Example</b>
+            <div class="swap"><span>Instead of</span><q>Is my DECRA proposal strong?</q><span>try</span><q>You are a sceptical assessor. What are the three weakest points in this proposal, and what question would you most want the applicant to answer?</q></div>
+            <p><b>Tip:</b> present the work as someone else's. Models are less flattering when they don't think it's yours.</p>
+          </div>
+        </div>
+        <svg viewBox="0 0 260 130" role="img" aria-label="Illustrative chart of replies to 'What do you think of my argument?': 'It's great!' is by far the most likely, 'I can see some problems' much less, 'Find another job' least">
+          <text x="0" y="14" font-size="13" fill="#B8482B" font-style="italic">What do you think of my argument…</text>
+          <g font-size="13" fill="#1B2A2F">
+            <text x="0" y="46">It's great!</text><rect x="120" y="34" width="130" height="16" rx="3" fill="#3F5F8A"/>
+            <text x="0" y="76">I can see some problems</text><rect x="160" y="64" width="22" height="16" rx="3" fill="#3F5F8A" opacity=".75"/>
+            <text x="0" y="106">Find another job</text><rect x="120" y="94" width="6" height="16" rx="2" fill="#3F5F8A" opacity=".5"/>
+          </g>
+          <text x="0" y="128" font-size="11" fill="#5F7078">likelihood of each reply (illustrative)</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="habit">
+    <div class="n">3</div>
+    <div>
+      <h3>Never use what you cannot explain</h3>
+      <div class="habit-art">
+        <div>
+          <p>If you can't explain to a colleague <i>why</i> the method, code or claim is right, you're not ready to use it.</p>
+          <div class="example"><b>Example</b>
+            <p>AI tests your El Niño rainfall composite with a Monte Carlo test: it builds composites from random sets of years 1,000 times and marks grid points where the real composite falls outside that spread. Before reporting it, can you explain what shuffling the years assumes, and why a trend or testing thousands of grid points could fool it? If not, stop and unpack it.</p>
+          </div>
+        </div>
+        <img src="media/inspect.png" width="700" height="408" alt="A black box labelled AI, a transparent box of gears labelled AI, and a scientist inspecting it: 'If you can't inspect it, can you trust it?'" loading="lazy">
+      </div>
+      <details class="more"><summary>What you should be able to explain</summary><div class="in">
+        <p>A Monte Carlo significance test asks how big a pattern chance alone can produce. You compute the composite many times from randomly chosen years and see where the real composite falls. If it's outside the middle 95% of the random ones, it's unlikely to be chance. No assumption of a normal distribution is needed.</p>
+        <p><b>Key assumptions:</b></p>
+        <ul>
+          <li><b>Any year can stand in for any other.</b> A trend breaks this. If El Niño years happen to fall late in the record, warming or drying alone can look like an ENSO signal. Detrend first.</li>
+          <li><b>Years are independent.</b> Rainfall persists from one year to the next, through droughts and back-to-back La Niñas. Shuffling single years then makes the random spread too narrow and the test too easy to pass. Shuffle blocks of years instead.</li>
+          <li><b>One test, not thousands.</b> At the 5% level, about 1 in 20 grid points will look significant by chance alone. Across a map, you need a correction for testing many points (field significance or a false discovery rate).</li>
+        </ul>
+      </div></details>
+    </div>
+  </div>
+
+  <div class="habit">
+    <div class="n">4</div>
+    <div>
+      <h3>Verify against primary sources</h3>
+      <p>Check every citation, equation, data claim and code output against the original. AI fabricates most fluently when it confirms what you already believe.</p>
+      <div class="example"><b>Example</b>
+        <p>AI writes “heatwaves are now 4.1 times more frequent (IPCC 2021)”. But 4.1 is the IPCC figure for 1.5 °C of warming. At today's ~1 °C it's 2.8, and it refers to 1-in-10-year hot extremes, not heatwaves.</p>
+        <p>Fake citations are easy to spot; a real source misquoted is not.</p>
+      </div>
+      <figure style="max-width:520px; margin-top:6px">
+        <div class="frame"><img src="media/fake-paper.png" width="947" height="341" alt="A made-up paper title page: 'Quantum Negotiation Dynamics Between Extraterrestrial Civilizations and Terrestrial Political Leaders', with absurd authors and affiliations" loading="lazy"></div>
+        <figcaption>The easy kind to catch.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="habit">
+    <div class="n">5</div>
+    <div>
+      <h3>Acknowledge AI use, every time</h3>
+      <p>It's the right thing to do, it's now expected, and it forces you to think about whether you have used AI appropriately.</p>
+      <div class="example"><b>Example (Methods or Acknowledgements)</b>
+        <p>“Claude (Anthropic, Opus 5.5) was used to write and debug the code for the heatwave composite analysis and to edit the text for clarity. The authors checked all code and outputs and take full responsibility for the content.”</p>
+        <p>AI cannot be an author. Check each journal's and funder's policy.</p>
+      </div>
+    </div>
+  </div>
+  <p style="font-size:15px; color:var(--rust); border-left:3px solid var(--rust); padding-left:12px; margin-top:18px"><b>AI acknowledgement:</b> While I came up with drafts of these rules, Claude provided many of the examples. I carefully reviewed and edited the resulting text, making adjustments where the text did not align with my intentions.</p>
+</section>
+
+<!-- ============ 4. PRACTICE ============ -->
+<section id="practice" class="prose">
+  <p class="part">Part 4</p>
+  <h2>What it looks like in practice</h2>
+  <p>Three kinds of everyday research work, with the prompts and replies shortened.</p>
+
+  <h3>Data processing: heat stress around the Australian coast</h3>
+  <p>The goal was a distance–time plot of coral heat stress (degree heating weeks, DHW) on the continental shelf, all the way around Australia.</p>
+
+  <div class="chat-fig">
+    <div class="chat">
+      <div class="msg me"><span class="who">Me</span><p>…for each point around the coast, average the DHW out to the shelf edge, say the 1000 m isobath, and present it as a distance–time plot.</p></div>
+      <div class="msg ai"><span class="who">Claude</span><p>That makes sense, but a line from the coast to the shelf edge breaks down in places. The Arafura shelf runs all the way to New Guinea, and in the Timor Sea the shelf edge is ~400 km offshore, so without a cap the northwest would mostly reflect offshore water. Lines drawn straight out from the coast also cross each other in the Gulf of Carpentaria. Which isobath, how far offshore, and where should the distance axis start?</p></div>
+      <div class="msg me"><span class="who">Me</span><p>Use the 100 m isobath, capped at 100 km, and go clockwise from the southern tip of the mainland.</p></div>
+      <p style="font-size:16px; color:var(--muted)">Before writing any code, Claude pointed out where the plan would break down and asked me to choose.</p>
+    </div>
+    <figure>
+      <a class="zoom" href="media/dhw-map.png"><div class="frame"><img src="media/dhw-map.png" width="1400" height="1147" alt="Map of Australia showing the shelf cells used, coloured by distance along the coast clockwise from Wilsons Promontory" loading="lazy"></div></a>
+      <figcaption>OISST cells used (&lt;100 m deep, within 100 km of the coast), coloured by distance along the coast.</figcaption>
+    </figure>
+  </div>
+
+  <div class="chat-fig">
+    <div class="chat">
+      <div class="msg ai"><span class="who">Claude</span><p>Here's shelf DHW around the coast, 1982–2026. I've left out Spencer Gulf: DHW builds up there almost every summer, an artefact of the method in shallow water.</p></div>
+      <p style="font-size:16px; color:var(--muted)">Claude had already checked its own first version, found a suspicious stripe near Adelaide, traced it to the shallow South Australian gulfs and removed them. But the plot was dominated by the normal build-up every summer.</p>
+    </div>
+    <figure>
+      <a class="zoom" href="media/dhw-raw.png"><div class="frame"><img src="media/dhw-raw.png" width="1800" height="1238" alt="Distance–time plot of raw shelf-mean DHW around the Australian coast, 1982 to 2026, showing red stripes of heat stress almost every summer" loading="lazy"></div></a>
+      <figcaption>First version: raw shelf DHW, 1982–2026.</figcaption>
+    </figure>
+  </div>
+
+  <div class="chat-fig">
+    <div class="chat">
+      <div class="msg me"><span class="who">Me</span><p>Every summer shows a build-up of DHW, but I actually want to see atypical conditions. Can you remove the DHW climatology at each location? I also want to detrend prior to running the analysis – I'm interested in interannual variability. And add a relative Niño3.4 index, derived from the same OISST data, underneath.</p></div>
+      <div class="msg ai"><span class="who">Claude</span><p>Done. Top: the mainland, clockwise from Wilsons Promontory. Middle: Tasmania. Bottom: relative Niño3.4, which matches NOAA's official index (r = 0.99). Each place's normal DHW for that day of the year is subtracted, so only unusual heat stress shows.</p></div>
+    </div>
+    <figure>
+      <a class="zoom" href="media/dhw-hovmoller.png"><div class="frame"><img src="media/dhw-hovmoller.png" width="1800" height="1238" alt="Distance–time plot of detrended DHW anomaly around the Australian coast, 1982 to 2026, with Tasmania below and relative Niño3.4 stripes at the bottom" loading="lazy"></div></a>
+      <figcaption>Detrended DHW anomaly (red above normal, blue below), 1982–2026, with relative Niño3.4 stripes underneath.</figcaption>
+    </figure>
+  </div>
+
+  <div class="chat-fig">
+    <div class="chat">
+      <div class="msg me"><span class="who">Me</span><p>Now composite El Niño and La Niña years by calendar month across 24 months, so the event sits in the middle. We also want the El Niño and La Niña SSTA composites.</p></div>
+      <div class="msg ai"><span class="who">Claude</span><p>Across 14 El Niño and 17 La Niña events, the WA coast heats strongly after La Niña, the north warms after El Niño, and the central GBR shows almost nothing. The SSTA composites show the same WA and northern signals, and extend them through winter.</p></div>
+      <div class="msg ai"><span class="who">Claude</span><p>The dots show which features are unlikely to be chance. For each month and place along the coast, I averaged 14 randomly chosen years (17 for La Niña), and repeated that 2000 times. This gives the spread of composites you'd expect with no ENSO effect. Where the real composite lies above the top 2.5% of that spread it gets a dot; below the bottom 2.5%, an open circle.</p></div>
+      <p style="font-size:16px; color:var(--muted)">I hadn't asked for a significance test. That's useful, and it's also exactly the kind of step you need to be able to explain (habit 3).</p>
+    </div>
+    <figure>
+      <a class="zoom" href="media/dhw-composite.png"><div class="frame"><img src="media/dhw-composite.png" width="1800" height="1380" alt="24-month composites of DHW anomaly along the Australian coast for El Niño and La Niña, with significance dots and composite Niño3.4 below" loading="lazy"></div></a>
+      <figcaption>Composite DHW anomaly, 14 El Niño and 17 La Niña events; dots mark significant values (Monte Carlo test).</figcaption>
+    </figure>
+  </div>
+
+  <h3>Thinking and writing: a paragraph that isn't working</h3>
+  <p>Using AI as a sounding board on a draft, where I make the calls.</p>
+  <div class="chat-fig">
+    <div class="chat">
+      <div class="msg me"><span class="who">Me</span><p>Can we think on this paragraph. We are saying that for physical understanding MHW definitions have their place, but the understanding or prediction comes from the underlying temperature or heat field itself. I find it difficult to connect this to the narrative of surrounding paragraphs and I'm not sure that the last 2 sentences that you added are doing much more than summarising the paragraph.</p></div>
+      <div class="msg ai"><span class="who">Claude</span>
+        <p>The filler first: my opening sentence of the addition (“a convenient summary… not a driver in its own right”) just re-says “physics operates on the temperature field, not on MHW labels.” It should go…</p>
+        <p>On the connection: the paragraph isn't actually adrift, it's just weakly stitched… It sits on three threads at once. The fix is to make the opening name the distinction and to end on a sentence that does work instead of summarising.</p>
+      </div>
+      <div class="msg me"><span class="who">Me</span><p>Some minor tweaks on this: Because a marine heatwave is a statistical classification rather than a dynamical object, understanding or predicting one is really a question about temperature (or heat), not about the label…</p></div>
+      <div class="msg ai"><span class="who">Claude</span><p>Good tweaks. I'll fold them in… One thing: you wrote “extact” which I'll correct to “extract”.</p></div>
+    </div>
+    <figure style="max-width:300px">
+      <div class="frame"><img src="media/draft-page.png" width="500" height="688" alt="Thumbnail of a manuscript page being edited" loading="lazy"></div>
+      <figcaption>The draft, with changes made as tracked edits so co-authors can accept or reject them.</figcaption>
+    </figure>
+  </div>
+
+  <h3>Creating visuals: figures and animations</h3>
+  <div class="chat-fig">
+    <div class="chat">
+      <div class="msg me"><span class="who">Me</span><p>can you create a simple animation that I can pit into a powerpoint that demonstrates the motion of an eddy i.e. rortaional flow as opposed to inertial oscillations (non rotational). Could show this as an array of lagrangian particles. Its schematic, doesnt gahave to be precise</p></div>
+      <p style="font-size:16px; color:var(--muted)">Typos and all: the prompt doesn't need to be polished, the thinking does. A looping animation came back in about a minute and a half.</p>
+    </div>
+    <figure>
+      <div class="frame" style="background:#0b1424"><video src="media/eddy.mp4" poster="media/eddy-poster.jpg" autoplay muted loop playsinline aria-label="Animation: particles orbiting an eddy centre on the left, and an array of particles translating around a loop without rotating on the right"></video></div>
+      <figcaption>Rotational flow (an eddy) versus non-rotational flow (inertial oscillation), shown with Lagrangian particles.</figcaption>
+    </figure>
+  </div>
+
+  <div class="chat">
+    <div class="msg me"><span class="who">Me</span><p>I've been asked to help put together a figure describing the various mechanisms that drive subsurface marine heatwaves. Attached are the draft text for that section, the authors' initial sketch, and our Malan et al. (2025) paper, which already has a related figure. To start, extract all the mechanisms and sort them into adiabatic and diabatic processes. Don't try to make a figure yet.</p></div>
+    <div class="msg me"><span class="who">Me</span><p>Let's focus only on onset mechanisms, since decline is largely the reverse. Following the drivers text, organise the figure into its four process categories rather than just adiabatic vs diabatic, arranged as a 2×2: advection and heave (adiabatic) on top, surface fluxes and mixing (diabatic) below. Within each quadrant, use several tall subpanels, one per mechanism… Each subpanel should show what drives the mechanism, where it acts relative to the mixed-layer depth, and red shading where the warming occurs.</p></div>
+    <div class="msg me"><span class="who">Me</span><p>For advection, show frontal shifts or enhanced currents, eddy transport, and advection of warmer water… For heave, separate eddy-induced downwelling, wind-driven Ekman pumping, coastal Kelvin waves and Rossby waves. Include every mechanism in the text, even undocumented ones such as reversed stratification, but leave out mixed-layer preconditioning, which really only applies to surface MHWs.</p></div>
+  </div>
+  <figure>
+    <a class="zoom" href="media/submhw-figure.png"><div class="frame"><img src="media/submhw-figure.png" width="1800" height="1173" alt="Schematic figure of subsurface marine heatwave mechanisms in four groups: anomalous advection, vertical heave, surface heat fluxes and vertical mixing, each with several tall subpanels showing where warming occurs relative to the mixed layer" loading="lazy"></div></a>
+    <figcaption>The resulting draft figure. Note what the prompts carry: the science, the structure and the judgement calls about what to leave out.</figcaption>
+  </figure>
+</section>
+
+<!-- ============ 5. APPS ============ -->
+<section id="apps" class="prose">
+  <p class="part">Part 5</p>
+  <h2>Apps for teaching and research</h2>
+  <p>Interactive simulations and tools built with AI, each a single web page. Click any of them to try it.</p>
+  <div class="apps">
+    <a href="https://www.timesareachangin.com/simulations/monte_carlo_simulation/mc_simulations_block.html?length=431&amp;stdDev=2.2&amp;trend=0.0033&amp;autoCorr=0.83&amp;bootstrapMethod=block&amp;randomSeed=0.21154235321420056"><b>Bootstrap statistical tests</b><span>Is that trend real? Monte Carlo and block bootstrap</span></a>
+    <a href="https://www.timesareachangin.com/simulations/stommel_model/index.html"><b>Western boundary currents</b><span>The Stommel model</span></a>
+    <a href="https://www.timesareachangin.com/simulations/counterintuitive_correlations/correlation_madness.html"><b>Sea-ice correlations</b><span>When correlations mislead</span></a>
+    <a href="https://www.timesareachangin.com/simulations/flocking/boids_demo.html"><b>Agent-based shoaling</b><span>Collective behaviour from simple rules</span></a>
+    <a href="https://www.timesareachangin.com/MarineHeatwaves/all_mhw.html"><b>Paper sorter</b><span>Browse the marine heatwave literature</span></a>
+    <a href="https://www.timesareachangin.com/simulations/MHW_acceleration/mhw_acceleration.html"><b>MHW explainer</b><span>Are marine heatwaves accelerating?</span></a>
+    <a href="https://object-store.rc.nectar.org.au/v1/AUTH_d512c403a65b49c0929e1b6d5765520a/australian-gliders/glider_map.html"><b>Australian glider deployments</b><span>430 IMOS ocean glider missions</span></a>
+  </div>
+
+  <h4>Lagrangian particle tracker</h4>
+  <div class="pair">
+    <figure>
+      <div class="frame"><img src="media/lagrangian-app.png" width="868" height="1020" alt="App screen: select a release location for particles on a map of Australia, with sliders for particles, release area, duration and time step" loading="lazy"></div>
+      <figcaption>Release virtual drifters anywhere around Australia and run them forwards or backwards through OSCAR ocean currents.</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><video src="media/lagrangian.mp4" poster="media/lagrangian-poster.jpg" controls muted playsinline preload="none" aria-label="Screen recording of particles drifting south along the east Australian coast"></video></div>
+      <figcaption>Particles released off Queensland.</figcaption>
+    </figure>
+  </div>
+
+  <h4>Ocean glider explorer</h4>
+  <figure>
+    <a class="zoom" href="media/glider-map.png"><div class="frame"><img src="media/glider-map.png" width="1200" height="926" alt="Map of Australia with clustered counts of glider deployments around the coast" loading="lazy"></div></a>
+  </figure>
+  <div class="pair">
+    <figure>
+      <a class="zoom" href="media/glider-track.png"><div class="frame"><img src="media/glider-track.png" width="1600" height="806" alt="Zoomed map showing one glider track near Heron Island" loading="lazy"></div></a>
+    </figure>
+    <figure>
+      <a class="zoom" href="media/glider-profiles.png"><div class="frame"><img src="media/glider-profiles.png" width="1800" height="847" alt="Glider trajectory, depth–time section of temperature, and vertical profiles of temperature, chlorophyll and density" loading="lazy"></div></a>
+    </figure>
+  </div>
+  <p><a href="https://object-store.rc.nectar.org.au/v1/AUTH_d512c403a65b49c0929e1b6d5765520a/australian-gliders/glider_map.html">Open the glider explorer</a>: pick any of 430 deployments, follow its track, and see depth–time sections and profiles.</p>
+</section>
+
+<!-- ============ 6. LAGOON ============ -->
+<section id="lagoon" class="prose">
+  <p class="part">Part 6</p>
+  <h2>Worked example: a reef lagoon model</h2>
+  <p class="lede">What drives the temperature and pH swings in a shallow coral lagoon? This follows the <a href="../#build">workshop roadmap</a> from a question to a tested app.</p>
+
+  <div class="wstep">
+    <div class="tag">Articulate the model<a href="../#build">Roadmap steps 5–7</a></div>
+    <div>
+      <h3>Start with what you know, and ask for the equations</h3>
+      <div class="chat">
+        <div class="msg me"><span class="who">Me</span><p>I want to understand what drives temperature, pH swings in a shallow coral lagoon. I understand the physical processes and I know that pH is affected by various processes in the lagoon: photosynthesis/respiration/calcification/dissolution/temperature/flushing from outside, but how might I model these simply. Can you give me the equations involved.</p></div>
+        <div class="msg ai"><span class="who">Claude</span><p>The simplest defensible approach is a single well-mixed box: the lagoon has depth h and residence time tau, and it exchanges water with the open ocean. You track three prognostic quantities: temperature T, dissolved inorganic carbon (DIC) and total alkalinity (TA).</p><p><b>The key modelling choice: don't model pH directly.</b> pH doesn't add up when water masses mix, and it responds nonlinearly to everything. DIC and TA do add up, and each process changes them in a clean, known ratio…</p></div>
+      </div>
+      <figure style="max-width:640px">
+        <div class="frame"><img src="media/lagoon-equations.png" width="1152" height="732" alt="Equations for net community production, respiration, calcification, dissolution and air–sea CO2 exchange" loading="lazy"></div>
+      </figure>
+    </div>
+  </div>
+
+  <div class="wstep">
+    <div class="tag">Get interviewed<a href="../#build">Roadmap step 6</a></div>
+    <div>
+      <h3>Specify it, then let the AI find the gaps</h3>
+      <div class="chat">
+        <div class="msg me"><span class="who">Me</span>
+          <p>Here's the setup I want to model:</p>
+          <ul>
+            <li>Sunlight follows a daily cycle: it warms the water and powers photosynthesis.</li>
+            <li>Include photosynthesis and respiration, calcification and dissolution, and air–sea CO₂ exchange.</li>
+            <li>Track temperature, alkalinity and DIC. Calculate pH and aragonite saturation from those.</li>
+            <li>Use published carbonate constants on the total scale, and check the chemistry against CO2SYS.</li>
+          </ul>
+          <p>… <b>Before you build anything, interview me, ask me the questions you need answered to specify this properly, and tell me which choices actually matter.</b></p>
+        </div>
+        <div class="msg ai"><span class="who">Claude</span>
+          <p>“Should the timing of high tide be adjustable? Whether the lagoon is cut off at midday or at midnight will dominate your results, and it's not something you've specified.”</p>
+          <p>“Do you want calcification to respond to the saturation state, or be prescribed? Only the first lets the model show the acidification feedback you're presumably interested in.” …</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wstep">
+    <div class="tag">Understand the model<a href="../#build">Roadmap step 8</a></div>
+    <div>
+      <h3>Make sure you can explain every term</h3>
+      <figure>
+        <a class="zoom" href="media/lagoon-model.png"><div class="frame"><img src="media/lagoon-model.png" width="2000" height="1232" alt="Two-column summary of the model equations: light, reef metabolism, carbonate chemistry, heat budget, tidal geometry and exchange with the ocean" loading="lazy"></div></a>
+        <figcaption>The whole model on one page. Constants: Lueker et al. (2000), Dickson (1990), Millero (1995), Weiss (1974), Mucci (1983), Lee et al. (2010); checked against PyCO2SYS.</figcaption>
+      </figure>
+      <h4>The heat budget, in words</h4>
+      <ul>
+        <li>Energy bookkeeping for one square metre of lagoon: heat in minus heat out.</li>
+        <li><b>ρ·c<sub>p</sub>·h</b> is the thermal inertia: how much energy warms the water column by 1 °C.</li>
+        <li><b>a(I − Ī)</b> is the sun, written as a surplus by day (+550 W/m²) and a deficit by night (−260 W/m²).</li>
+        <li><b>λ(T − T<sub>ocean</sub>)</b> lumps everything the surface loses: longwave, evaporation, exchange with the air.</li>
+        <li><b>Depth sets the speed.</b> Halve h and the lagoon heats twice as fast: 0.4 °C/h at 1.2 m, 0.8 °C/h at 0.6 m.</li>
+        <li>The tide sets h, so the tide sets how hot the reef gets (h stays constant if the tide drops below the reef rim).</li>
+      </ul>
+      <h4>The chemistry, in words</h4>
+      <ul>
+        <li>pH isn't tracked directly. It's calculated from <b>alkalinity and DIC</b>, so only things that shift those two can shift it.</li>
+        <li><b>Respiration never stops</b>, adding CO₂ and lowering pH around the clock. <b>Photosynthesis only runs in daylight</b>, stripping CO₂ out faster than respiration returns it. So pH climbs through the day and falls all night, bottoming out near dawn.</li>
+        <li><b>Calcification runs about three times faster in the light</b>, and it removes alkalinity twice as fast as DIC, which pulls pH down. <b>Dissolution continues day and night</b>, so the reef is a net builder by day and a net loser after dark.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="wstep">
+    <div class="tag">Know the limits<a href="../#build">Roadmap steps 7–8</a></div>
+    <div>
+      <h3>List the simplifying assumptions</h3>
+      <div class="chat">
+        <div class="msg me"><span class="who">Me</span><p>Can you list the main simplifying assumptions being made in the model</p></div>
+        <div class="msg ai"><span class="who">Claude</span><ul>
+          <li><b>One perfectly mixed box.</b> No gradient from the crest to the shore, so the model understates how extreme the back of a real reef flat gets.</li>
+          <li><b>The tide is the only thing moving water.</b> No wind or wave-driven pumping, which on many real crests moves more water than the tide does.</li>
+          <li><b>No stratification.</b> A calm, shallow, sunlit lagoon genuinely does stratify, so a well-mixed box understates surface temperature and pH extremes.</li>
+          <li><b>The reef never changes.</b> Metabolic rates are fixed constants. A real reef responds to a heatwave by bleaching; this model just keeps photosynthesising.</li>
+          <li><b>Dissolution is imposed, not modelled.</b> It's a prescribed constant standing in for sediment and framework processes, and nutrients never limit photosynthesis.</li>
+          <li><b>All non-solar heat loss is one number.</b> Longwave, evaporation and sensible heat are lumped into a single linear coefficient.</li>
+        </ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wstep">
+    <div class="tag">Build it<a href="../#build">Roadmap steps 9–11</a></div>
+    <div>
+      <h3>Sketch the interface, then build</h3>
+      <div class="chat"><div class="msg me"><span class="who">Me</span><p>Here's a basic layout, can you create a first draft. I'd like to keep the app within a single html file if possible so it's easy to share.</p></div></div>
+      <figure style="max-width:620px">
+        <div class="frame"><img src="media/lagoon-sketch.jpg" width="1400" height="1014" alt="Hand-drawn sketch of a reef lagoon: tides, diurnal insolation, heat loss, flushing over the reef crest, depth H, mean sea level, and a list of processes affecting pH" loading="lazy"></div>
+        <figcaption>The sketch that went in with the prompt.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="wstep">
+    <div class="tag">Test, test, test<a href="../#build">Roadmap steps 12–13</a></div>
+    <div>
+      <h3>Try to break it with cases where you know the answer</h3>
+      <ul class="checks">
+        <li><b>Turn everything off.</b> Set photosynthesis, respiration, calcification and dissolution to zero, and cut the lagoon off from the ocean. Alkalinity and DIC must stay perfectly flat. Catches leaks in the bookkeeping.</li>
+        <li><b>Flush it with its own water.</b> Start the lagoon at ocean values with the biology still off, and let the tide flush it. Nothing should change. Catches sign errors in the exchange terms.</li>
+        <li><b>Halve the depth.</b> Every swing should roughly double, not shrink. Catches the depth scaling being inverted or missing, which is exactly what was wrong with the first version.</li>
+        <li><b>Halve the time step.</b> The answer shouldn't move. If it does, you're looking at the numerics rather than the physics.</li>
+      </ul>
+      <div class="pair">
+        <figure>
+          <a class="zoom" href="media/lagoon-test.png"><div class="frame"><img src="media/lagoon-test.png" width="1172" height="1132" alt="Advanced view of the app with all parameters and time series of aragonite saturation, pH and temperature" loading="lazy"></div></a>
+          <figcaption>The advanced view: every parameter, and the time series to check against.</figcaption>
+        </figure>
+        <figure>
+          <div class="frame"><video src="media/lagoon.mp4" poster="media/lagoon-poster.jpg" controls muted playsinline preload="none" aria-label="Screen recording of the reef bathtub model: the tide floods and drains the lagoon over a day while pH rises and falls"></video></div>
+          <figcaption>The finished “reef bathtub” model running.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+
+  <div class="cta">
+    <h2>Your turn</h2>
+    <p>Pick a project, build it, then try to break it. Everything you need, from the project list to the roadmap and upload instructions, is on the workshop hub.</p>
+    <a class="btn" href="../">Go to the workshop hub &rarr;</a>
+  </div>
+</section>
+
+</article>
+</div>
+
+<footer>
+  <p>Gen AI in Research · W21C AI workshop · Alex Sen Gupta, Climate Change Research Centre, UNSW.</p>
+  <p>The workflow behind the worked example is described in Sen Gupta, A. (2026) Every scientist a modeller, <i>Methods in Ecology and Evolution</i>, <a href="https://doi.org/10.1111/2041-210x.70436">doi:10.1111/2041-210x.70436</a>.</p>
+  <p>AI acknowledgement: this page was converted from the talk slides with the help of Claude (Anthropic).</p>
+</footer>
+
+</body>
+</html>
