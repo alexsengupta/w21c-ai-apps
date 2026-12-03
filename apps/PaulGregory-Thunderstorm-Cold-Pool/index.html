@@ -1,0 +1,1538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cold Pool Simulator</title>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --text: #1c2230;
+    --muted: #5d6676;
+    --border: #e2e0da;
+    --accent: #2f6fb0;
+    --accent-soft: #e6eff8;
+    --sky-top: #e8f0f8;
+    --sky-bot: #fbf1e4;
+    --ground: #8a7458;
+    --cloud: #c9ced6;
+    --rain: #4a7fb8;
+    --cp-weak: #cfe1f4;
+    --cp-strong: #1d4f91;
+    --env-t: #c8372d;
+    --env-td: #2e8b57;
+    --parcel: #1c2230;
+    --down: #2563b8;
+    --cape-fill: rgba(200, 55, 45, 0.18);
+    --cin-fill: rgba(37, 99, 184, 0.12);
+    --down-fill: rgba(37, 99, 184, 0.22);
+    --warn: #d97706;
+    --grid: rgba(28, 34, 48, 0.13);
+    --grid-strong: rgba(28, 34, 48, 0.28);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #11141a;
+      --surface: #191d25;
+      --text: #e3e6eb;
+      --muted: #98a1b0;
+      --border: #2b313c;
+      --accent: #7fb2e5;
+      --accent-soft: #1d2a3a;
+      --sky-top: #16202d;
+      --sky-bot: #241e18;
+      --ground: #6b5a44;
+      --cloud: #4a515d;
+      --rain: #7fb2e5;
+      --cp-weak: #2a4566;
+      --cp-strong: #9ccbf7;
+      --env-t: #ff6b5e;
+      --env-td: #4cc38a;
+      --parcel: #e3e6eb;
+      --down: #6aa8f0;
+      --cape-fill: rgba(255, 107, 94, 0.2);
+      --cin-fill: rgba(106, 168, 240, 0.15);
+      --down-fill: rgba(106, 168, 240, 0.26);
+      --warn: #f59e0b;
+      --grid: rgba(227, 230, 235, 0.12);
+      --grid-strong: rgba(227, 230, 235, 0.26);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #11141a;
+    --surface: #191d25;
+    --text: #e3e6eb;
+    --muted: #98a1b0;
+    --border: #2b313c;
+    --accent: #7fb2e5;
+    --accent-soft: #1d2a3a;
+    --sky-top: #16202d;
+    --sky-bot: #241e18;
+    --ground: #6b5a44;
+    --cloud: #4a515d;
+    --rain: #7fb2e5;
+    --cp-weak: #2a4566;
+    --cp-strong: #9ccbf7;
+    --env-t: #ff6b5e;
+    --env-td: #4cc38a;
+    --parcel: #e3e6eb;
+    --down: #6aa8f0;
+    --cape-fill: rgba(255, 107, 94, 0.2);
+    --cin-fill: rgba(106, 168, 240, 0.15);
+    --down-fill: rgba(106, 168, 240, 0.26);
+    --warn: #f59e0b;
+    --grid: rgba(227, 230, 235, 0.12);
+    --grid-strong: rgba(227, 230, 235, 0.26);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  header.top { max-width: 1440px; margin: 0 auto; padding: 22px 16px 6px; }
+  header.top h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header.top p { margin: 0; color: var(--muted); max-width: 80ch; }
+  .layout {
+    max-width: 1440px; margin: 0 auto; padding: 14px 16px 40px;
+    display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start;
+  }
+  .stage, .side { display: grid; gap: 16px; min-width: 0; }
+  .row2 { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 16px; }
+  .panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; min-width: 0;
+  }
+  .panel h2 { font-size: 0.95rem; margin: 0; font-weight: 650; }
+  .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  canvas { display: block; width: 100%; }
+  #skewt { touch-action: none; cursor: default; }
+  .simctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .clock { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 64px; }
+  button, select {
+    font: inherit; font-size: 0.86rem; color: var(--text); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; cursor: pointer;
+  }
+  button:hover:not(:disabled), select:hover { border-color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+  .badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .badge.custom { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { display: inline-block; width: 18px; height: 0; border-top: 3px solid; }
+  .sw.dash { border-top-style: dashed; }
+  .sw.dot { border-top-style: dotted; }
+  .sw.box { height: 10px; border: none; border-radius: 2px; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .hint { font-size: 0.8rem; color: var(--muted); margin: 6px 0 0; }
+  .warnmsg { font-size: 0.82rem; color: var(--warn); margin: 6px 0 0; }
+  .ctrl { margin: 10px 0 0; }
+  .ctrl-top { display: flex; align-items: center; gap: 6px; }
+  .ctrl-top label { flex: 1; font-size: 0.86rem; }
+  .ctrl-top output { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 0.86rem; }
+  .ctrl input[type=range] { width: 100%; margin: 4px 0 0; accent-color: var(--accent); }
+  .ctrl.disabled { opacity: 0.45; }
+  .qbtn {
+    width: 20px; height: 20px; padding: 0; border-radius: 50%; font-size: 0.72rem; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center; color: var(--muted);
+  }
+  .help { display: none; font-size: 0.8rem; color: var(--muted); background: var(--bg); border-radius: 6px; padding: 6px 8px; margin-top: 4px; }
+  .help.open { display: block; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 0.86rem; margin-top: 12px; }
+  .check label { flex: 1; }
+  .check input { accent-color: var(--accent); width: 16px; height: 16px; }
+  table.ro { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  table.ro td, table.ro th { padding: 5px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  table.ro th { text-align: left; color: var(--muted); font-weight: 600; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  table.ro td.v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  table.ro td.g { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  table.ro tr.sec td { color: var(--accent); font-weight: 650; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; padding-top: 10px; border-bottom: none; }
+  table.ro .lab { display: flex; align-items: center; gap: 4px; }
+  .ghost-col { display: none; }
+  body.has-ghost .ghost-col { display: table-cell; }
+  details.eqpanel summary { cursor: pointer; font-weight: 650; font-size: 0.95rem; }
+  details.eqpanel h3 { font-size: 0.9rem; margin: 16px 0 4px; }
+  details.eqpanel p, details.eqpanel li { font-size: 0.86rem; max-width: 90ch; }
+  .eq {
+    background: var(--bg); border-radius: 6px; padding: 8px 12px; margin: 6px 0;
+    font-family: "STIX Two Math", "Cambria Math", Georgia, serif; font-size: 1rem; overflow-x: auto;
+  }
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 760px) {
+    .row2 { grid-template-columns: minmax(0, 1fr); }
+    header.top h1 { font-size: 1.35rem; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Thunderstorm Cold Pool Simulator</h1>
+  <p>An active storm is raining into the air below cloud base. Change the environment with the sliders or drag the sounding on the Skew-T, and watch how evaporation, the downdraft and the spreading cold pool respond.</p>
+</header>
+
+<main class="layout">
+  <section class="stage">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Cross-section through the storm</h2>
+        <div class="simctl">
+          <span class="clock" id="clock">0:00</span>
+          <button id="playBtn" class="primary">Pause</button>
+          <button id="restartBtn">Restart</button>
+          <select id="speedSel" aria-label="Simulation speed">
+            <option value="30">30×</option>
+            <option value="60" selected>60×</option>
+            <option value="120">120×</option>
+            <option value="240">240×</option>
+          </select>
+          <button id="ghostBtn">Save as ghost</button>
+          <button id="clearGhostBtn" disabled>Clear ghost</button>
+        </div>
+      </div>
+      <canvas id="xsec"></canvas>
+      <div class="legend">
+        <span><i class="sw box" style="background:linear-gradient(90deg,var(--cp-weak),var(--cp-strong))"></i>Cold pool (darker = colder)</span>
+        <span><i class="sw" style="border-color:var(--down)"></i>Downdraft</span>
+        <span><i class="sw dash" style="border-color:var(--muted)"></i>LCL / 0 °C level</span>
+        <span><i class="sw dash" style="border-color:var(--text)"></i>Ghost run</span>
+      </div>
+      <p class="hint">Times are model minutes after the downdraft first reached the ground. The storm is already active, so each run opens at 5:00 with the outflow under way. The column under the storm is the downdraft, colored by its temperature deficit, turning outward into the cold pool at the ground. Vertical scale is exaggerated. The raised head at each gust front is drawn schematically, because a 1D shallow-water model cannot resolve it.</p>
+    </div>
+
+    <div class="row2">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Skew-T log-p sounding</h2>
+          <span class="badge" id="modeBadge">Slider mode</span>
+        </div>
+        <canvas id="skewt"></canvas>
+        <div class="legend">
+          <span><i class="sw" style="border-color:var(--env-t)"></i>Temperature</span>
+          <span><i class="sw" style="border-color:var(--env-td)"></i>Dewpoint</span>
+          <span><i class="sw dash" style="border-color:var(--parcel)"></i>Rising surface parcel</span>
+          <span><i class="sw" style="border-color:var(--down)"></i>Model downdraft</span>
+          <span><i class="sw dot" style="border-color:var(--down)"></i>Saturated descent (DCAPE)</span>
+          <span><i class="sw box" style="background:var(--cape-fill)"></i>CAPE</span>
+          <span><i class="sw box" style="background:var(--down-fill)"></i>Downdraft negative buoyancy</span>
+        </div>
+        <p class="hint">Drag the red (temperature) or green (dewpoint) handles left or right to edit the sounding. Editing switches to custom mode.</p>
+        <p class="warnmsg" id="superWarn" hidden></p>
+        <div class="btnrow">
+          <button id="resetBtn">Reset to default</button>
+          <button id="sliderModeBtn" disabled>Return to slider mode</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Surface weather station</h2></div>
+        <canvas id="station"></canvas>
+        <div id="stationCtl"></div>
+      </div>
+    </div>
+
+    <details class="panel eqpanel" id="eqns">
+      <summary>Show equations and model assumptions</summary>
+
+      <h3>1. Moisture and cloud base</h3>
+      <div class="eq">e<sub>s</sub>(T) = 6.112 exp[17.67 T / (T + 243.5)] hPa &nbsp;&nbsp; (T in °C)</div>
+      <div class="eq">e = (RH/100) e<sub>s</sub>(T), &nbsp; T<sub>d</sub> = 243.5 ln(e/6.112) / [17.67 − ln(e/6.112)], &nbsp; r = ε e / (p − e)</div>
+      <div class="eq">T<sub>LCL</sub> = 1 / [ 1/(T<sub>d</sub> − 56) + ln(T/T<sub>d</sub>)/800 ] + 56 &nbsp; (Bolton 1980, kelvin); &nbsp; z<sub>LCL</sub> ≈ 125 m × (T − T<sub>d</sub>)</div>
+
+      <h3>2. Rising parcel, CAPE and CIN</h3>
+      <div class="eq">Dry: θ = T (1000/p)<sup>R<sub>d</sub>/c<sub>p</sub></sup> conserved. &nbsp; Moist: dT/dp = (1/p)(R<sub>d</sub>T + L<sub>v</sub>r<sub>s</sub>) / (c<sub>p</sub> + L<sub>v</sub><sup>2</sup>r<sub>s</sub>ε / R<sub>d</sub>T<sup>2</sup>)</div>
+      <div class="eq">CAPE = ∫<sub>LFC</sub><sup>EL</sup> g (T<sub>p</sub> − T<sub>e</sub>)/T<sub>e</sub> dz, &nbsp; CIN = ∫<sub>sfc</sub><sup>LFC</sup> g (T<sub>p</sub> − T<sub>e</sub>)/T<sub>e</sub> dz &nbsp; (no virtual-temperature correction)</div>
+
+      <h3>3. Downdraft</h3>
+      <p>The downdraft starts at the level of minimum θ<sub>e</sub> between cloud base (or 850 hPa) and 500 hPa, where rain cools the air to its wet-bulb temperature. The theoretical maximum, DCAPE, assumes that the air then stays saturated all the way down. The model downdraft instead evaporates rain at a finite rate as it descends. Above cloud base, cloud droplets keep it close to saturation (L<sub>evap</sub> ≤ 300 m); below cloud base only rain is available:</p>
+      <div class="eq">Δr<sub>evap</sub> = (r<sub>s</sub> − r) / (1 + L<sub>v</sub><sup>2</sup>r<sub>s</sub> / c<sub>p</sub>R<sub>v</sub>T<sup>2</sup>) × (1 − e<sup>−Δz/L<sub>evap</sub></sup>), &nbsp; ΔT = (g/c<sub>p</sub>)Δz − (L<sub>v</sub>/c<sub>p</sub>)Δr<sub>evap</sub></div>
+      <div class="eq">L<sub>evap</sub> = 1500 m × (D / 1 mm)<sup>1.5</sup> × (20 mm h<sup>−1</sup> / R)<sup>0.6</sup> &nbsp; (smaller drops and heavier rain evaporate faster)</div>
+      <div class="eq">B = g [ (T<sub>v</sub> − T̄<sub>v</sub>)/T̄<sub>v</sub> − r<sub>h</sub> ], &nbsp; r<sub>h</sub> ≈ 0.072 R<sup>0.88</sup> g m<sup>−3</sup> / ρ, &nbsp; ½w<sub>p</sub><sup>2</sup> = ½w<sub>0</sub><sup>2</sup> − ∫B dz, &nbsp; w = 0.4 w<sub>p</sub> (pressure drag)</div>
+      <p>The downdraft also mixes with environmental air at 10<sup>−4</sup> m<sup>−1</sup>. With melting turned on, ice equal to the rain water content melts over the 400 m below the 0 °C level, cooling the air by (L<sub>f</sub>/c<sub>p</sub>) r<sub>ice</sub>. If ½w<sup>2</sup> drops to zero, the downdraft stops before it reaches the ground.</p>
+
+      <h3>4. Cold pool: 1D shallow-water (gravity current) model</h3>
+      <div class="eq">∂h/∂t + ∂(hu)/∂x = S(x) + E|u|</div>
+      <div class="eq">∂(hu)/∂t + ∂(hu<sup>2</sup> + ½ g′h<sup>2</sup>)/∂x = −C<sub>d</sub>|u|u</div>
+      <div class="eq">∂(hg′)/∂t + ∂(hug′)/∂x = S(x) g′<sub>src</sub> − C<sub>H</sub>(|u| + 3) g′</div>
+      <p>Here h is the cold pool depth, u its speed and g′ = g Δθ<sub>v</sub>/θ̄<sub>v</sub> its reduced gravity (buoyancy deficit). S(x) is a Gaussian source of half-width 2.5 km at the storm center, with total volume flux 3000 m × min(w<sub>sfc</sub>, 15 m s<sup>−1</sup>). The flow speed in each cell is capped at √2·√(g′h), the Benjamin front condition, which stops the thin leading tongue from running ahead unrealistically. The other constants are E = 0.0015 (entrainment), C<sub>d</sub> = 0.006 (surface drag) and C<sub>H</sub> = 0.004 (surface heat exchange). The equations are solved with a first-order Rusanov finite-volume scheme on 250 m cells.</p>
+      <div class="eq">Benjamin / RKW speed: C = √(2 g′H) &nbsp;&nbsp; Surface pressure jump: Δp = ρ g′ h</div>
+
+      <h3>5. New convection and RKW balance</h3>
+      <div class="eq">Lift depth ≈ 2H × (1 + β), &nbsp; β = exp[ −(ln(C/Δu))<sup>2</sup> / (2·0.4<sup>2</sup>) ] (right gust front only)</div>
+      <p>If the lift depth reaches the LFC (and CAPE &gt; 50 J/kg), a new deep cell grows. If it only reaches the LCL, shallow cumulus forms. C/Δu &gt; 1.3 is cold-pool dominated (updraft tilts upshear), 0.7–1.3 is near balance (upright), and &lt; 0.7 is shear dominated (tilts downshear).</p>
+
+      <h3>Simplifications</h3>
+      <ul>
+        <li>The surface is fixed at 1000 hPa for every case, including the High Plains preset. What matters there is the deep, dry sub-cloud layer, not the surface pressure.</li>
+        <li>The cold pool model is one-dimensional, with no ambient wind. It cannot represent the raised head, Kelvin–Helmholtz billows or vertical structure, so these are drawn schematically.</li>
+        <li>The model adds downdraft air at the ground, so on its own the cold pool would first build up as a dome under the storm before spreading. To avoid that misleading start, each run is spun up for 5 minutes before it is shown. Within 3.5 km of the storm center, the cross-section draws the downdraft parcel's temperature profile instead of the shallow-water depth.</li>
+        <li>The downdraft is a single entraining parcel. Pressure perturbations, rain falling out and drop size distributions are ignored.</li>
+        <li>Constants such as L<sub>evap</sub>, the source flux and the lift factor are tuned to give realistic magnitudes. Use the model for cause and effect, not forecasting.</li>
+      </ul>
+    </details>
+  </section>
+
+  <aside class="side">
+    <div class="panel">
+      <div class="panel-head"><h2>Presets</h2></div>
+      <select id="presetSel" aria-label="Preset" style="width:100%"></select>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Sounding</h2></div>
+      <div id="sndCtl"></div>
+      <p class="hint" id="customNote" hidden>The sounding was edited on the Skew-T, so these sliders are off. Use "Return to slider mode" to switch back.</p>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Storm</h2></div>
+      <div id="stormCtl"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Readouts</h2></div>
+      <table class="ro" id="roTable"></table>
+    </div>
+  </aside>
+</main>
+
+<script>
+/* ======================================================================
+   Thermodynamics
+   ====================================================================== */
+const K0 = 273.15, Rd = 287.04, Rv = 461.5, CP = 1005.7, LV = 2.501e6, LF = 3.34e5, G = 9.81, EPS = 0.622;
+const KAPPA = Rd / CP;
+const LEVELS = [1000, 950, 900, 850, 800, 750, 700, 650, 600, 550, 500, 400, 300, 250, 200, 150, 100];
+
+const es = Tc => 6.112 * Math.exp(17.67 * Tc / (Tc + 243.5));            // hPa
+const rsat = (Tc, p) => { const e = es(Tc); return EPS * e / Math.max(p - e, 1e-3); };
+function tdFromE(e) { const l = Math.log(e / 6.112); return 243.5 * l / (17.67 - l); }
+const tdFromRH = (Tc, rh) => tdFromE(es(Tc) * Math.max(rh, 1) / 100);
+const rhOf = (Tc, Td) => Math.min(100, 100 * es(Td) / es(Tc));
+const tdFromR = (r, p) => tdFromE(r * p / (EPS + r));
+const theta = (Tc, p) => (Tc + K0) * Math.pow(1000 / p, KAPPA);
+
+function lcl(Tc, Td, p) {
+  const T = Tc + K0, D = Math.min(Td, Tc) + K0;
+  const Tl = 1 / (1 / (D - 56) + Math.log(T / D) / 800) + 56;
+  return { T: Tl - K0, p: p * Math.pow(Tl / T, 1 / KAPPA) };
+}
+function moistLapse(Tk, p) {   // dT/dp along a pseudo-adiabat, K per hPa
+  const rs = rsat(Tk - K0, p);
+  return (Rd * Tk + LV * rs) / (p * (CP + LV * LV * rs * EPS / (Rd * Tk * Tk)));
+}
+function moistT(Tc, p0, p1) {
+  if (p0 === p1) return Tc;
+  let T = Tc + K0, p = p0;
+  const n = Math.max(1, Math.ceil(Math.abs(p1 - p0) / 4)), dp = (p1 - p0) / n;
+  for (let i = 0; i < n; i++) {
+    const k1 = moistLapse(T, p);
+    const k2 = moistLapse(T + 0.5 * dp * k1, p + 0.5 * dp);
+    T += dp * k2; p += dp;
+  }
+  return T - K0;
+}
+function thetaE(Tc, Td, p) {
+  const L = lcl(Tc, Td, p), r = rsat(Math.min(Td, Tc), p);
+  return theta(Tc, p) * Math.exp(LV * r / (CP * (L.T + K0)));
+}
+function wetBulb(Tc, Td, p) { const L = lcl(Tc, Td, p); return moistT(L.T, L.p, p); }
+
+// Interpolate a per-level array (on LEVELS) to pressure p, linear in ln p
+function interpLev(arr, p) {
+  if (p >= LEVELS[0]) return arr[0];
+  for (let i = 0; i < LEVELS.length - 1; i++) {
+    if (p <= LEVELS[i] && p >= LEVELS[i + 1]) {
+      const f = Math.log(LEVELS[i] / p) / Math.log(LEVELS[i] / LEVELS[i + 1]);
+      return arr[i] + (arr[i + 1] - arr[i]) * f;
+    }
+  }
+  return arr[arr.length - 1];
+}
+
+/* Build a sounding from the four sounding sliders: a mixed layer with lapse rate gamma up to the
+   LCL height, 6.5 K/km above it, isothermal at -60 °C in the stratosphere. Constant mixing ratio
+   below the LCL height, RH blending to the mid-level value by 700 hPa. */
+function buildSounding(par) {
+  const Ts = par.Ts, Tds = tdFromRH(Ts, par.RH), rs = rsat(Tds, 1000);
+  const L = lcl(Ts, Tds, 1000);
+  const zl = Math.max(0, (Ts - L.T) / 0.00976);
+  const gam = par.gamma / 1000;
+  const Tz = z => Math.max(-60, z <= zl ? Ts - gam * z : Ts - gam * zl - 0.0065 * (z - zl));
+  const zLev = [0];
+  let z = 0, p = 1000, li = 1, pZl = zl <= 0 ? 1000 : null;
+  const dz = 10;
+  while (li < LEVELS.length) {
+    const pn = p * Math.exp(-G * dz / (Rd * (Tz(z + dz / 2) + K0)));
+    if (pZl === null && z + dz >= zl) pZl = p + (pn - p) * ((zl - z) / dz);
+    while (li < LEVELS.length && pn <= LEVELS[li]) {
+      zLev[li] = z + dz * (p - LEVELS[li]) / (p - pn);
+      li++;
+    }
+    z += dz; p = pn;
+  }
+  const Tzl = Tz(zl);
+  const rhTop = rhOf(Tzl, Math.min(Tzl, tdFromR(rs, pZl)));
+  const T = [], Td = [];
+  LEVELS.forEach((pl, i) => {
+    const t = Tz(zLev[i]);
+    let td;
+    if (pl >= pZl) td = tdFromR(rs, pl);
+    else {
+      let rh;
+      if (pl >= 700) rh = rhTop + (par.midRH - rhTop) * (pZl - pl) / Math.max(pZl - 700, 1);
+      else if (pl >= 400) rh = par.midRH;
+      else rh = Math.max(10, par.midRH * 0.6);
+      td = tdFromRH(t, rh);
+    }
+    T.push(Math.round(t * 10) / 10);
+    Td.push(Math.round(Math.min(t, td) * 10) / 10);
+  });
+  return { T, Td };
+}
+
+/* Entraining, evaporating downdraft parcel from pSrc to the surface (1000 hPa). */
+function downdraft(snd, pSrc, pLCL, st) {
+  const R = st.rain, D = st.drop;
+  const Levap = 1500 * Math.pow(D, 1.5) * Math.pow(20 / R, 0.6);
+  const ql = 0.072 * Math.pow(R, 0.88) / 1000 / 1.1;      // rain mixing ratio, kg/kg
+  const ENT = 1e-4;
+  let p = pSrc;
+  const Ts0 = interpLev(snd.T, p), Tds0 = Math.min(Ts0, interpLev(snd.Td, p));
+  let T = wetBulb(Ts0, Tds0, p) + K0;     // rain evaporating into source air cools it to its wet-bulb
+  let q = rsat(T - K0, p);
+  let KE = 0.5, z = 0, evapTot = 0, melt = 0, meltUsed = !st.hail;
+  if (st.hail && T - K0 > 0) { melt = ql; meltUsed = true; }
+  const path = [{ p, T: T - K0, B: 0 }];
+  let reached = true, stopP = null;
+  while (p < 1000) {
+    const pn = Math.min(1000, p + 1);
+    const TeO = interpLev(snd.T, p), TeN = interpLev(snd.T, pn);
+    const qeN = rsat(Math.min(TeN, interpLev(snd.Td, pn)), pn);
+    const TvE = (TeN + K0) * (1 + 0.61 * qeN);
+    const dz = Rd * TvE / G * Math.log(pn / p);
+    T *= Math.pow(pn / p, KAPPA);
+    const fe = ENT * dz;
+    T += fe * ((TeN + K0) - T); q += fe * (qeN - q);
+    const rs = rsat(T - K0, pn);
+    if (rs > q) {
+      const gam = 1 + LV * LV * rs / (CP * Rv * T * T);
+      const Le = pn < pLCL ? Math.min(Levap, 300) : Levap;   // cloud droplets evaporate fast above cloud base
+      const dq = (rs - q) / gam * (1 - Math.exp(-dz / Le));
+      q += dq; T -= LV / CP * dq; evapTot += dq;
+    }
+    if (!meltUsed && TeO < 0 && TeN >= 0) { melt = ql; meltUsed = true; }
+    if (melt > 0) { const dm = Math.min(melt, ql * dz / 400); T -= LF / CP * dm; melt -= dm; }
+    const B = G * ((T * (1 + 0.61 * q) - TvE) / TvE - ql);
+    KE -= B * dz;
+    p = pn;
+    path.push({ p, T: T - K0, B });
+    if (KE <= 0) { reached = false; stopP = p; break; }
+  }
+  const TeS = snd.T[0], qeS = rsat(Math.min(snd.Td[0], TeS), 1000);
+  const TvS = (TeS + K0) * (1 + 0.61 * qeS);
+  return {
+    path, reached, stopP, Levap, ql, evapTot, KE: Math.max(KE, 0),
+    w: 0.4 * Math.sqrt(2 * Math.max(KE, 0)),   // parcel w reduced for pressure drag and mixing
+    dT: reached ? T - K0 - TeS : null,
+    dTv: reached ? TvS - T * (1 + 0.61 * q) : 0,
+    TvS
+  };
+}
+
+/* Everything that follows from the sounding and storm settings. */
+function compute(snd, st) {
+  const P = [];
+  for (let p = 1000; p >= 100 - 1e-9; p -= 5) P.push(p);
+  const n = P.length;
+  const Te = P.map(p => interpLev(snd.T, p));
+  const Tde = P.map((p, k) => Math.min(Te[k], interpLev(snd.Td, p)));
+  const z = [0];
+  for (let k = 1; k < n; k++) {
+    const tv1 = (Te[k - 1] + K0) * (1 + 0.61 * rsat(Tde[k - 1], P[k - 1]));
+    const tv2 = (Te[k] + K0) * (1 + 0.61 * rsat(Tde[k], P[k]));
+    z.push(z[k - 1] + Rd * 0.5 * (tv1 + tv2) / G * Math.log(P[k - 1] / P[k]));
+  }
+  const zOfP = p => {
+    if (p >= 1000) return 0;
+    for (let k = 0; k < n - 1; k++) {
+      if (p <= P[k] && p >= P[k + 1]) {
+        const f = Math.log(P[k] / p) / Math.log(P[k] / P[k + 1]);
+        return z[k] + (z[k + 1] - z[k]) * f;
+      }
+    }
+    return z[n - 1];
+  };
+  // Surface parcel
+  const L = lcl(Te[0], Tde[0], 1000);
+  const Tp = [];
+  for (let k = 0; k < n; k++) {
+    if (P[k] >= L.p) Tp.push((Te[0] + K0) * Math.pow(P[k] / 1000, KAPPA) - K0);
+    else if (P[k - 1] >= L.p) Tp.push(moistT(L.T, L.p, P[k]));
+    else Tp.push(moistT(Tp[k - 1], P[k - 1], P[k]));
+  }
+  const B = Tp.map((t, k) => G * (t - Te[k]) / (Te[k] + K0));
+  let lfc = -1, el = -1;
+  for (let k = 0; k < n; k++) if (P[k] <= L.p && B[k] > 0) { lfc = k; break; }
+  if (lfc >= 0) for (let k = n - 1; k >= lfc; k--) if (B[k] > 0) { el = k; break; }
+  let cape = 0, cin = 0;
+  for (let k = 0; k < n - 1; k++) {
+    const dz = z[k + 1] - z[k], b = 0.5 * (B[k] + B[k + 1]);
+    if (lfc >= 0 && k >= lfc && k < el) cape += Math.max(b, 0) * dz;
+    if (lfc >= 0 && k < lfc) cin += Math.min(b, 0) * dz;
+  }
+  const zeroCross = (k) => {   // pressure where B crosses zero between k-1 and k
+    if (k <= 0) return P[k];
+    const f = B[k - 1] / (B[k - 1] - B[k]);
+    return P[k - 1] + (P[k] - P[k - 1]) * f;
+  };
+  const pLFC = lfc >= 0 ? Math.min(L.p, zeroCross(lfc)) : null;
+  const pEL = el >= 0 && el < n - 1 ? zeroCross(el + 1) : (el >= 0 ? P[el] : null);
+  let zFrz = null;
+  for (let k = 1; k < n; k++) if (Te[k] <= 0 && Te[k - 1] > 0) {
+    zFrz = z[k - 1] + (z[k] - z[k - 1]) * Te[k - 1] / (Te[k - 1] - Te[k]); break;
+  }
+  if (Te[0] <= 0) zFrz = 0;
+  // Downdraft source: minimum theta-e between cloud base (or 850 hPa) and 500 hPa
+  const pBot = Math.min(850, L.p);
+  let src = -1, minTe = Infinity;
+  for (let k = 0; k < n; k++) {
+    if (P[k] <= pBot + 1e-9 && P[k] >= 500 - 1e-9) {
+      const te = thetaE(Te[k], Tde[k], P[k]);
+      if (te < minTe) { minTe = te; src = k; }
+    }
+  }
+  if (src < 0) { src = P.findIndex(p => p <= L.p); if (src < 0) src = n - 1; }
+  // DCAPE: wet-bulb start, saturated descent
+  const Tdc = new Array(src + 1);
+  Tdc[src] = wetBulb(Te[src], Tde[src], P[src]);
+  for (let k = src - 1; k >= 0; k--) Tdc[k] = moistT(Tdc[k + 1], P[k + 1], P[k]);
+  let dcape = 0;
+  for (let k = 0; k < src; k++) {
+    const b = 0.5 * (G * (Te[k] - Tdc[k]) / (Te[k] + K0) + G * (Te[k + 1] - Tdc[k + 1]) / (Te[k + 1] + K0));
+    dcape += b * (z[k + 1] - z[k]);
+  }
+  const dd = downdraft(snd, P[src], L.p, st);
+  dd.path.forEach(pt => { pt.z = zOfP(pt.p); pt.Te = interpLev(snd.T, pt.p); });
+  const gSrc = dd.reached && dd.dTv > 0.2 ? G * dd.dTv / dd.TvS : 0;
+  const Q = gSrc > 0 ? 3000 * Math.min(dd.w, 15) : 0;
+  // Super-adiabatic layers (theta decreasing with height)
+  const superLayers = [];
+  for (let i = 0; i < LEVELS.length - 1; i++) {
+    if (theta(snd.T[i + 1], LEVELS[i + 1]) < theta(snd.T[i], LEVELS[i]) - 0.25) superLayers.push(i);
+  }
+  return {
+    P, Te, Tde, z, zOfP, Tp, B, L, zLCL: zOfP(L.p), lfc, el, pLFC, pEL,
+    zLFC: pLFC ? zOfP(pLFC) : null, zEL: pEL ? zOfP(pEL) : null, cape, cin, zFrz,
+    src, pSrc: P[src], zSrc: z[src], Tdc, dcape, dd, gSrc, Q, superLayers,
+    sfcT: snd.T[0], sfcTd: snd.Td[0], sfcRH: rhOf(snd.T[0], snd.Td[0])
+  };
+}
+
+/* ======================================================================
+   Cold pool: 1D shallow-water gravity current (Rusanov finite volume)
+   ====================================================================== */
+const NX = 320, DX = 250, X0 = -40000, XLEN = NX * DX, HDRY = 1.0;
+const XC = Float64Array.from({ length: NX }, (_, i) => X0 + (i + 0.5) * DX);
+const SIG = 2500;
+const GAUSS = Float64Array.from(XC, x => Math.exp(-((x / SIG) ** 2)) / (SIG * Math.sqrt(Math.PI)));
+const C_ENT = 0.0015, C_D = 0.006, C_H = 0.004, T_END = 3600;
+
+function newSim(phys) {
+  return {
+    t: 0, h: new Float64Array(NX), hu: new Float64Array(NX), hb: new Float64Array(NX),
+    gSrc: phys.gSrc, Q: phys.Q, snaps: [], station: [], frontHist: [],
+    nextSnap: 0, nextStn: 0, cells: { R: 0, L: 0 }, stats: null
+  };
+}
+
+const FL = new Float64Array((NX + 1) * 3);
+function simStep(s, dtMax) {
+  const { h, hu, hb } = s;
+  let amax = 0;
+  for (let i = 0; i < NX; i++) {
+    if (h[i] > HDRY) { const u = hu[i] / h[i], b = hb[i] / h[i]; amax = Math.max(amax, Math.abs(u) + Math.sqrt(Math.max(b, 0) * h[i])); }
+  }
+  const dt = Math.min(dtMax, amax > 0 ? 0.45 * DX / amax : dtMax, 5);
+  for (let f = 0; f <= NX; f++) {
+    const iL = Math.max(f - 1, 0), iR = Math.min(f, NX - 1);
+    const hL = h[iL], hR = h[iR];
+    const uL = hL > HDRY ? hu[iL] / hL : 0, uR = hR > HDRY ? hu[iR] / hR : 0;
+    const bL = hL > HDRY ? hb[iL] / hL : 0, bR = hR > HDRY ? hb[iR] / hR : 0;
+    const a = Math.max(Math.abs(uL) + Math.sqrt(Math.max(bL, 0) * hL), Math.abs(uR) + Math.sqrt(Math.max(bR, 0) * hR));
+    FL[3 * f] = 0.5 * (hL * uL + hR * uR) - 0.5 * a * (hR - hL);
+    FL[3 * f + 1] = 0.5 * (hL * uL * uL + 0.5 * bL * hL * hL + hR * uR * uR + 0.5 * bR * hR * hR) - 0.5 * a * (hu[iR] - hu[iL]);
+    FL[3 * f + 2] = 0.5 * (hL * uL * bL + hR * uR * bR) - 0.5 * a * (hb[iR] - hb[iL]);
+  }
+  const k = dt / DX;
+  for (let i = 0; i < NX; i++) {
+    h[i] -= k * (FL[3 * i + 3] - FL[3 * i]);
+    hu[i] -= k * (FL[3 * i + 4] - FL[3 * i + 1]);
+    hb[i] -= k * (FL[3 * i + 5] - FL[3 * i + 2]);
+    if (h[i] < 0) h[i] = 0;
+    if (hb[i] < 0) hb[i] = 0;
+    // Downdraft source
+    const S = s.Q * GAUSS[i];
+    h[i] += S * dt; hb[i] += S * s.gSrc * dt;
+    if (h[i] > HDRY) {
+      const u = Math.abs(hu[i] / h[i]);
+      if (h[i] > 20) h[i] += C_ENT * u * dt;                          // entrainment dilutes g'
+      hb[i] *= Math.exp(-C_H * (u + 3) / Math.max(h[i], 50) * dt);   // surface heating
+      hu[i] /= 1 + C_D * u * dt / h[i];                               // surface drag
+      const umax = Math.SQRT2 * Math.sqrt(Math.max(hb[i] / h[i], 0) * h[i]);  // Benjamin front condition
+      if (Math.abs(hu[i]) > umax * h[i]) hu[i] = Math.sign(hu[i]) * umax * h[i];
+    } else { hu[i] = 0; }
+  }
+  s.t += dt;
+  return dt;
+}
+
+function findFronts(h) {
+  let hmax = 0;
+  for (let i = 0; i < NX; i++) if (h[i] > hmax) hmax = h[i];
+  if (hmax < 30) return null;
+  const thr = Math.max(25, 0.12 * hmax);
+  let iR = -1, iL = -1;
+  for (let i = NX - 1; i >= 0; i--) if (h[i] > thr) { iR = i; break; }
+  for (let i = 0; i < NX; i++) if (h[i] > thr) { iL = i; break; }
+  const xR = iR < NX - 1 ? XC[iR] + DX * (h[iR] - thr) / Math.max(h[iR] - h[iR + 1], 1e-6) : XC[iR];
+  const xL = iL > 0 ? XC[iL] - DX * (h[iL] - thr) / Math.max(h[iL] - h[iL - 1], 1e-6) : XC[iL];
+  return { xR, xL, hmax, thr };
+}
+
+// Mean depth and g' in the body of the current just behind a front (side = +1 right, -1 left)
+function behindFront(s, fr, side) {
+  const xF = side > 0 ? fr.xR : -fr.xL;
+  const x1 = Math.max(xF - 6000, 0.35 * xF), x2 = xF - 750;
+  let sh = 0, shb = 0, n = 0;
+  for (let i = 0; i < NX; i++) {
+    const x = side * XC[i];
+    if (x >= x1 && x <= x2 && s.h[i] > fr.thr * 0.5) { sh += s.h[i]; shb += s.hb[i]; n++; }
+  }
+  if (n === 0) {
+    const i = NX / 2;
+    return { H: s.h[i], gp: s.h[i] > HDRY ? s.hb[i] / s.h[i] : 0 };
+  }
+  return { H: sh / n, gp: shb / sh };
+}
+
+function sampleAt(arr, x) {
+  const fi = (x - X0) / DX - 0.5, i = Math.max(0, Math.min(NX - 2, Math.floor(fi))), f = Math.min(1, Math.max(0, fi - i));
+  return arr[i] * (1 - f) + arr[i + 1] * f;
+}
+
+/* ======================================================================
+   App state, controls
+   ====================================================================== */
+const PRESETS = {
+  default:  { name: 'Default (moderate)',             Ts: 30, RH: 45, midRH: 40, gamma: 8.5, rain: 35, drop: 1.4, shear: 12, hail: true },
+  plains:   { name: 'High Plains (dry, high base)',   Ts: 35, RH: 18, midRH: 40, gamma: 9.6, rain: 25, drop: 1.2, shear: 15, hail: true },
+  gulf:     { name: 'Gulf Coast (humid, low base)',   Ts: 30, RH: 75, midRH: 60, gamma: 6.5, rain: 60, drop: 2.0, shear: 8,  hail: false },
+  tropical: { name: 'Tropical ocean',                 Ts: 28, RH: 80, midRH: 65, gamma: 6.0, rain: 40, drop: 1.5, shear: 5,  hail: false },
+  haboob:   { name: 'Desert haboob',                  Ts: 40, RH: 10, midRH: 30, gamma: 9.7, rain: 10, drop: 0.8, shear: 5,  hail: false }
+};
+
+const SND_SLIDERS = [
+  { key: 'Ts', label: 'Surface temperature', min: 10, max: 42, step: 0.5, unit: '°C', fmt: v => v.toFixed(1),
+    help: 'Air temperature at the surface (1000 hPa). For a given relative humidity, warmer air has a higher dewpoint and more water vapor to work with.' },
+  { key: 'RH', label: 'Surface relative humidity', min: 5, max: 100, step: 1, unit: '%', fmt: v => v.toFixed(0),
+    help: 'Sets the surface dewpoint. The dewpoint depression (T − Td) sets the cloud base (LCL), at roughly 125 m per °C. Low RH means a high cloud base and a deep, dry layer for rain to evaporate into.' },
+  { key: 'midRH', label: 'Mid-level RH (700–400 hPa)', min: 5, max: 100, step: 1, unit: '%', fmt: v => v.toFixed(0),
+    help: 'Dry mid-level air has low θe. When it is drawn into the storm and cooled by evaporation, it becomes the coldest, most negatively buoyant downdraft air. The downdraft starts at the minimum-θe level.' },
+  { key: 'gamma', label: 'Sub-cloud lapse rate', min: 5, max: 9.8, step: 0.1, unit: 'K/km', fmt: v => v.toFixed(1),
+    help: 'Environmental lapse rate from the surface to cloud base. Close to dry adiabatic (9.8 K/km), a descending parcel kept cool by evaporation stays colder than its surroundings all the way down. In a more stable layer it warms faster than the environment and can stall before reaching the ground.' }
+];
+const STORM_SLIDERS = [
+  { key: 'rain', label: 'Rain rate', min: 2, max: 120, step: 1, unit: 'mm/h', fmt: v => v.toFixed(0),
+    help: 'Rain rate under the storm core. More rain means more drops to evaporate (a shorter evaporation length) and more precipitation loading, which adds negative buoyancy (about 0.3 K of cooling for each g/kg of water).' },
+  { key: 'drop', label: 'Median drop diameter', min: 0.5, max: 3, step: 0.1, unit: 'mm', fmt: v => v.toFixed(1),
+    help: 'Small drops have much more surface area per unit mass of water, so they evaporate faster and cool the air more. Big drops fall quickly and evaporate less.' },
+  { key: 'shear', label: 'Low-level shear (0–3 km Δu)', min: 0, max: 30, step: 1, unit: 'm/s', fmt: v => v.toFixed(0),
+    help: 'Change in wind speed over the lowest ~3 km, pointing toward the right of the cross-section. RKW theory compares it with the cold pool speed C at the right gust front: C/Δu near 1 gives deep, upright lifting.' }
+];
+
+const state = {
+  mode: 'slider', par: { ...PRESETS.default }, snd: null, phys: null, sim: null, ghost: null,
+  playing: true, finished: false, speed: 60, stationKm: 12, drag: null, hover: null
+};
+const $ = id => document.getElementById(id);
+
+function makeSlider(cfg, host) {
+  const wrap = document.createElement('div');
+  wrap.className = 'ctrl';
+  wrap.innerHTML = `<div class="ctrl-top"><label for="sl_${cfg.key}">${cfg.label}</label>
+    <output id="out_${cfg.key}"></output><button class="qbtn" aria-label="Explain ${cfg.label}">?</button></div>
+    <input type="range" id="sl_${cfg.key}" min="${cfg.min}" max="${cfg.max}" step="${cfg.step}">
+    <div class="help">${cfg.help}</div>`;
+  host.appendChild(wrap);
+  const input = wrap.querySelector('input'), out = wrap.querySelector('output');
+  wrap.querySelector('.qbtn').onclick = () => wrap.querySelector('.help').classList.toggle('open');
+  cfg.el = input; cfg.wrap = wrap;
+  cfg.sync = () => { input.value = cfg.get(); out.textContent = `${cfg.fmt(+input.value)} ${cfg.unit}`; };
+  input.addEventListener('input', () => { out.textContent = `${cfg.fmt(+input.value)} ${cfg.unit}`; cfg.set(+input.value); });
+  return cfg;
+}
+
+function buildControls() {
+  SND_SLIDERS.forEach(c => {
+    c.get = () => state.par[c.key];
+    c.set = v => { state.par[c.key] = v; state.snd = buildSounding(state.par); recompute(); };
+    makeSlider(c, $('sndCtl'));
+  });
+  STORM_SLIDERS.forEach(c => {
+    c.get = () => state.par[c.key];
+    c.set = v => { state.par[c.key] = v; recompute(); };
+    makeSlider(c, $('stormCtl'));
+  });
+  const hail = document.createElement('div');
+  hail.innerHTML = `<div class="check"><input type="checkbox" id="hailChk"><label for="hailChk">Melting hail / graupel</label>
+    <button class="qbtn" aria-label="Explain melting">?</button></div>
+    <div class="help">Melting ice absorbs the latent heat of fusion (L<sub>f</sub> ≈ 3.3×10⁵ J/kg) in the 400 m below the 0 °C level, adding extra cooling to the downdraft.</div>`;
+  $('stormCtl').appendChild(hail);
+  hail.querySelector('.qbtn').onclick = () => hail.querySelector('.help').classList.toggle('open');
+  $('hailChk').onchange = e => { state.par.hail = e.target.checked; recompute(); };
+
+  const stn = { key: 'stationKm', label: 'Station distance right of storm', min: 2, max: 38, step: 1, unit: 'km', fmt: v => v.toFixed(0),
+    help: 'Where the virtual weather station sits. As the gust front passes it records the classic signature: a sharp temperature drop, a pressure jump (the mesohigh) and a wind gust.',
+    get: () => state.stationKm, set: v => { state.stationKm = v; restartSim(); } };
+  makeSlider(stn, $('stationCtl'));
+  STN_SLIDER = stn;
+
+  const sel = $('presetSel');
+  Object.entries(PRESETS).forEach(([k, p]) => { const o = document.createElement('option'); o.value = k; o.textContent = p.name; sel.appendChild(o); });
+  sel.onchange = () => applyPreset(sel.value);
+
+  $('playBtn').onclick = () => {
+    if (state.finished) { restartSim(); state.playing = true; }
+    else state.playing = !state.playing;
+    updatePlayBtn();
+  };
+  $('restartBtn').onclick = () => { restartSim(); state.playing = true; updatePlayBtn(); };
+  $('speedSel').onchange = e => { state.speed = +e.target.value; };
+  $('ghostBtn').onclick = saveGhost;
+  $('clearGhostBtn').onclick = () => { state.ghost = null; document.body.classList.remove('has-ghost'); $('clearGhostBtn').disabled = true; drawSkew(); updateReadouts(true); };
+  $('resetBtn').onclick = () => { $('presetSel').value = 'default'; applyPreset('default'); };
+  $('sliderModeBtn').onclick = () => setMode('slider', true);
+}
+let STN_SLIDER = null;
+
+function syncControls() {
+  [...SND_SLIDERS, ...STORM_SLIDERS, STN_SLIDER].forEach(c => c.sync());
+  $('hailChk').checked = state.par.hail;
+}
+
+function applyPreset(key) {
+  state.par = { ...PRESETS[key] };
+  syncControls();
+  setMode('slider', true);
+}
+
+function setMode(mode, rebuild) {
+  state.mode = mode;
+  const custom = mode === 'custom';
+  SND_SLIDERS.forEach(c => { c.el.disabled = custom; c.wrap.classList.toggle('disabled', custom); });
+  $('customNote').hidden = !custom;
+  $('sliderModeBtn').disabled = !custom;
+  const b = $('modeBadge');
+  b.textContent = custom ? 'Custom sounding' : 'Slider mode';
+  b.classList.toggle('custom', custom);
+  if (!custom && rebuild) { state.snd = buildSounding(state.par); recompute(); }
+}
+
+function updatePlayBtn() {
+  $('playBtn').textContent = state.finished ? 'Replay' : state.playing ? 'Pause' : 'Play';
+}
+
+function recompute() {
+  state.phys = compute(state.snd, state.par);
+  const w = $('superWarn');
+  if (state.phys.superLayers.length) {
+    const i = state.phys.superLayers[0];
+    w.hidden = false;
+    w.textContent = `Super-adiabatic layer between ${LEVELS[i]} and ${LEVELS[i + 1]} hPa: the temperature falls faster than 9.8 K/km. ` +
+      `Such layers are absolutely unstable and overturn within minutes, so they are rarely observed except right at a hot surface.`;
+  } else w.hidden = true;
+  drawSkew();
+  restartSim();
+}
+
+const SPINUP = 300;   // the storm is already active: each run starts with 5 min of outflow already under way
+function restartSim() {
+  state.sim = newSim(state.phys);
+  state.finished = false;
+  for (let t = 0; t < SPINUP; t += 10) advance(10);
+  updatePlayBtn();
+  updateReadouts(true);
+}
+
+function saveGhost() {
+  const s = state.sim;
+  state.ghost = {
+    snaps: s.snaps.slice(), station: s.station.slice(),
+    snd: { T: state.snd.T.slice(), Td: state.snd.Td.slice() },
+    ro: Object.fromEntries(RO.filter(r => r.f).map(r => [r.key, r.cur]))
+  };
+  document.body.classList.add('has-ghost');
+  $('clearGhostBtn').disabled = false;
+  drawSkew();
+  updateReadouts(true);
+}
+
+/* ======================================================================
+   Simulation driver and diagnostics
+   ====================================================================== */
+function updateSimStats(dt) {
+  const s = state.sim, ph = state.phys;
+  const fr = findFronts(s.h);
+  const st = { fr, R: null, L: null, ratio: null, regime: '', cpMax: 0, speedR: null };
+  let bmax = 0;
+  for (let i = 0; i < NX; i++) if (s.h[i] > 25) bmax = Math.max(bmax, s.hb[i] / s.h[i]);
+  st.cpMax = bmax * ph.dd.TvS / G;
+  if (fr) {
+    s.frontHist.push([s.t, fr.xR]);
+    if (s.frontHist.length > 400) s.frontHist.shift();
+    const old = s.frontHist.find(e => e[0] >= s.t - 120);
+    if (old && s.t - old[0] > 30) st.speedR = (fr.xR - old[1]) / (s.t - old[0]);
+    for (const side of ['R', 'L']) {
+      const sgn = side === 'R' ? 1 : -1;
+      const b = behindFront(s, fr, sgn);
+      const C = Math.sqrt(2 * Math.max(b.gp, 0) * b.H);
+      let bal = 0;
+      if (side === 'R' && state.par.shear >= 0.5) {
+        const r = C / state.par.shear;
+        bal = Math.exp(-(Math.log(Math.max(r, 1e-3)) ** 2) / (2 * 0.4 * 0.4));
+        st.ratio = r;
+      }
+      const lift = 2 * b.H * (1 + bal);
+      const xF = sgn > 0 ? fr.xR : -fr.xL;
+      let status = 'none';
+      if (xF > 6000 && s.t > 120) {
+        if (ph.zLFC !== null && ph.cape > 50 && lift >= ph.zLFC) status = 'deep';
+        else if (lift >= ph.zLCL) status = 'shallow';
+      }
+      st[side] = { ...b, C, lift, status, xF };
+      const vSh = Math.min(1, 700 / Math.max(6000 - ph.zLCL + 2000, 1000));
+      const target = status === 'deep' ? 1 : status === 'shallow' ? vSh : 0;
+      s.cells[side] += (target - s.cells[side]) * Math.min(1, dt / 300);
+    }
+    if (st.ratio !== null) st.regime = st.ratio > 1.3 ? 'cold-pool dominated' : st.ratio < 0.7 ? 'shear dominated' : 'near balance';
+  } else {
+    s.cells.R += (0 - s.cells.R) * Math.min(1, dt / 300);
+    s.cells.L += (0 - s.cells.L) * Math.min(1, dt / 300);
+  }
+  s.stats = st;
+}
+
+function stationSample(s) {
+  const x = state.stationKm * 1000, ph = state.phys;
+  const h = sampleAt(s.h, x), hb = sampleAt(s.hb, x), hu = sampleAt(s.hu, x);
+  const b = h > HDRY ? hb / h : 0, u = h > HDRY ? hu / h : 0;
+  const wgt = Math.max(0, Math.min(1, (h - 5) / 40));
+  const rho = 100000 / (Rd * ph.dd.TvS);
+  return {
+    t: s.t,
+    T: ph.sfcT - wgt * b * ph.dd.TvS / G,
+    dp: rho * b * h / 100,
+    wind: wgt * Math.abs(u)
+  };
+}
+
+function advance(simSeconds) {
+  const s = state.sim;
+  let left = Math.min(simSeconds, T_END - s.t);
+  while (left > 1e-6) {
+    const dt = simStep(s, left);
+    left -= dt;
+    if (s.t >= s.nextStn) { s.station.push(stationSample(s)); s.nextStn += 10; }
+    if (s.t >= s.nextSnap) { s.snaps.push({ t: s.t, h: Float32Array.from(s.h) }); s.nextSnap += 15; }
+  }
+  updateSimStats(simSeconds);
+  if (s.t >= T_END - 1e-6) { state.finished = true; state.playing = false; updatePlayBtn(); }
+}
+
+/* ======================================================================
+   Readouts
+   ====================================================================== */
+const f0 = v => v.toFixed(0), km = m => (m / 1000).toFixed(2) + ' km';
+const RO = [
+  { sec: 'Environment' },
+  { key: 'sfc', label: 'Surface T / Td', help: 'Surface temperature and dewpoint (1000 hPa).',
+    f: (ph) => `${ph.sfcT.toFixed(1)} / ${ph.sfcTd.toFixed(1)} °C` },
+  { key: 'rh', label: 'Surface RH', help: 'Relative humidity = e/e_s(T) at the surface.', f: ph => `${f0(ph.sfcRH)} %` },
+  { key: 'lcl', label: 'LCL (cloud base)', help: 'Lifting condensation level of a surface parcel (Bolton formula). Rain evaporates in the unsaturated layer below it.',
+    f: ph => `${km(ph.zLCL)} · ${f0(ph.L.p)} hPa` },
+  { key: 'lfc', label: 'LFC', help: 'Level of free convection: the lowest level where a lifted surface parcel becomes warmer than its environment. A gust front must lift air this high to start a new deep cell.',
+    f: ph => ph.zLFC !== null ? `${km(ph.zLFC)} · ${f0(ph.pLFC)} hPa` : 'none' },
+  { key: 'cape', label: 'CAPE / CIN', help: 'Convective available potential energy and convective inhibition for a surface parcel (J/kg).',
+    f: ph => `${f0(ph.cape)} / ${f0(ph.cin)} J/kg` },
+  { key: 'frz', label: 'Freezing level', help: 'Height of the 0 °C level, where melting hail and graupel cool the air.',
+    f: ph => ph.zFrz !== null ? km(ph.zFrz) : '—' },
+  { sec: 'Downdraft' },
+  { key: 'src', label: 'Source level (min θe)', help: 'The downdraft starts where θe is lowest between cloud base and 500 hPa. This is usually dry mid-level air.',
+    f: ph => `${f0(ph.pSrc)} hPa · ${km(ph.zSrc)}` },
+  { key: 'dcape', label: 'DCAPE (saturated)', help: 'Downdraft CAPE: the energy available if source air were cooled to its wet-bulb temperature and stayed saturated all the way down. An upper bound.',
+    f: ph => `${f0(ph.dcape)} J/kg` },
+  { key: 'lev', label: 'Evaporation length', help: 'L_evap: the distance over which a descending parcel closes about 63 % of its saturation deficit. Shorter means faster evaporation and more cooling.',
+    f: ph => `${f0(ph.dd.Levap)} m` },
+  { key: 'ddT', label: 'Downdraft ΔT at surface', help: 'Model downdraft temperature minus environment temperature at the surface. This sets the strength of the cold pool.',
+    f: ph => ph.dd.reached ? `${ph.dd.dT.toFixed(1)} K` : `stops at ${f0(ph.dd.stopP)} hPa` },
+  { key: 'ddw', label: 'Downdraft speed at surface', help: 'w = 0.4 √(2·KE), where KE comes from integrating the negative buoyancy. The factor 0.4 stands in for pressure drag and mixing, which a simple parcel ignores. It sets the source flux of cold air (capped at 15 m/s).',
+    f: ph => ph.dd.reached ? `${ph.dd.w.toFixed(1)} m/s` : '0 m/s' },
+  { sec: 'Cold pool (live)' },
+  { key: 'cpT', label: 'Coldest Δθv in pool', help: 'Largest virtual potential temperature deficit anywhere in the cold pool right now. It can exceed the downdraft ΔT because the cold air is usually drier than the humid surface air it replaces, and moist air is less dense.', live: true,
+    f: (ph, st) => st && st.cpMax > 0.05 ? `−${st.cpMax.toFixed(1)} K` : '—' },
+  { key: 'H', label: 'Depth H behind front', help: 'Mean cold pool depth 1–6 km behind the right gust front.', live: true,
+    f: (ph, st) => st && st.R ? `${f0(st.R.H)} m` : '—' },
+  { key: 'gp', label: "Reduced gravity g′", help: "g′ = g Δθv/θv: the buoyancy deficit that drives the current.", live: true,
+    f: (ph, st) => st && st.R ? `${st.R.gp.toFixed(3)} m/s²` : '—' },
+  { key: 'C', label: 'C = √(2g′H)', help: 'Theoretical propagation speed (Benjamin / RKW). Compare it with the model gust front speed below.', live: true,
+    f: (ph, st) => st && st.R ? `${st.R.C.toFixed(1)} m/s` : '—' },
+  { key: 'spd', label: 'Gust front speed (model)', help: 'Speed of the right gust front measured from the shallow-water solution over the last 2 minutes.', live: true,
+    f: (ph, st) => st && st.speedR !== null ? `${st.speedR.toFixed(1)} m/s` : '—' },
+  { key: 'xF', label: 'Gust front position', help: 'Distance of the right gust front from the storm center.', live: true,
+    f: (ph, st) => st && st.fr ? `${(st.fr.xR / 1000).toFixed(1)} km` : '—' },
+  { key: 'rkw', label: 'C/Δu (RKW)', help: 'Ratio of the cold pool speed to the low-level shear. About 1 is balanced: the cold pool and shear vorticity cancel and lifting is deep and upright.', live: true,
+    f: (ph, st) => st && st.ratio !== null ? `${st.ratio.toFixed(2)} · ${st.regime}` : (state.par.shear < 0.5 ? 'no shear' : '—') },
+  { key: 'lift', label: 'Lift depth (right / left)', help: 'Estimated depth of lifting at each gust front. A new deep cell needs lifting to the LFC.', live: true,
+    f: (ph, st) => st && st.R ? `${km(st.R.lift)} / ${km(st.L.lift)}` : '—' },
+  { key: 'newc', label: 'New convection (R / L)', help: '"Deep" means the lifted air reached the LFC. "Shallow" means it reached the LCL but not the LFC, so only shallow cumulus forms.', live: true,
+    f: (ph, st) => st && st.R ? `${st.R.status} / ${st.L.status}` : 'none / none' },
+  { sec: 'Station' },
+  { key: 'stn', label: 'Max ΔT · Δp · gust', help: 'Largest temperature drop, pressure rise and wind recorded so far at the surface station.', live: true,
+    f: () => {
+      const d = state.sim.station; if (!d.length) return '—';
+      let tmin = Infinity, pmax = 0, wmax = 0;
+      d.forEach(e => { tmin = Math.min(tmin, e.T); pmax = Math.max(pmax, e.dp); wmax = Math.max(wmax, e.wind); });
+      return `${(tmin - state.phys.sfcT).toFixed(1)} K · +${pmax.toFixed(1)} hPa · ${wmax.toFixed(0)} m/s`;
+    } }
+];
+
+function buildReadouts() {
+  const t = $('roTable');
+  t.innerHTML = `<tr><th>Quantity</th><th style="text-align:right">Now</th><th class="ghost-col" style="text-align:right">Ghost</th></tr>`;
+  RO.forEach(r => {
+    const tr = document.createElement('tr');
+    if (r.sec) { tr.className = 'sec'; tr.innerHTML = `<td colspan="3">${r.sec}</td>`; t.appendChild(tr); return; }
+    tr.innerHTML = `<td><div class="lab">${r.label}<button class="qbtn" aria-label="Explain ${r.label}">?</button></div>
+      <div class="help">${r.help}</div></td><td class="v"></td><td class="g ghost-col"></td>`;
+    tr.querySelector('.qbtn').onclick = () => tr.querySelector('.help').classList.toggle('open');
+    r.vEl = tr.querySelector('.v'); r.gEl = tr.querySelector('.g');
+    t.appendChild(tr);
+  });
+}
+
+let lastRO = 0;
+function updateReadouts(force) {
+  const now = performance.now();
+  if (!force && now - lastRO < 200) return;
+  lastRO = now;
+  RO.forEach(r => {
+    if (!r.f) return;
+    if (!force && !r.live) return;
+    r.cur = r.f(state.phys, state.sim && state.sim.stats);
+    r.vEl.textContent = r.cur;
+    r.gEl.textContent = state.ghost ? (state.ghost.ro[r.key] || '—') : '';
+  });
+}
+
+/* ======================================================================
+   Drawing helpers
+   ====================================================================== */
+let COL = {};
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  ['bg', 'surface', 'text', 'muted', 'border', 'accent', 'sky-top', 'sky-bot', 'ground', 'cloud', 'rain', 'cp-weak', 'cp-strong',
+   'env-t', 'env-td', 'parcel', 'down', 'cape-fill', 'cin-fill', 'down-fill', 'warn', 'grid', 'grid-strong']
+    .forEach(k => COL[k] = cs.getPropertyValue('--' + k).trim());
+  COL.cpWeakRGB = hexRGB(COL['cp-weak']); COL.cpStrongRGB = hexRGB(COL['cp-strong']);
+}
+function hexRGB(h) { const m = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(m.substr(i, 2), 16)); }
+function cpColor(dT) {   // dT = deficit in K (positive)
+  const f = Math.max(0, Math.min(1, dT / 12)), a = COL.cpWeakRGB, b = COL.cpStrongRGB;
+  return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * f)).join(',')})`;
+}
+const DPR = () => window.devicePixelRatio || 1;
+function fit(cv, hCss) {
+  const w = cv.clientWidth, d = DPR();
+  if (cv.width !== Math.round(w * d) || cv.height !== Math.round(hCss * d)) {
+    cv.width = Math.round(w * d); cv.height = Math.round(hCss * d); cv.style.height = hCss + 'px';
+  }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  return { ctx, w, h: hCss };
+}
+function arrow(ctx, x1, y1, x2, y2, head = 7) {
+  const a = Math.atan2(y2 - y1, x2 - x1);
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - head * Math.cos(a - 0.45), y2 - head * Math.sin(a - 0.45));
+  ctx.lineTo(x2 - head * Math.cos(a + 0.45), y2 - head * Math.sin(a + 0.45));
+  ctx.closePath(); ctx.fill();
+}
+const fmtClock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+/* ======================================================================
+   Cross-section
+   ====================================================================== */
+const ZMAX = 6000, COLW = 3500;   // COLW: half-width of the drawn downdraft column
+const RAIN = Array.from({ length: 160 }, () => ({ x: Math.random() * 2 - 1, ph: Math.random(), len: 0.6 + Math.random() * 0.6 }));
+let tReal = 0;
+
+// Depth for display, with a schematic head (≈1.6–1.8× body depth) just behind each front
+function displayDepth(h) {
+  const out = Float64Array.from(h);
+  const fr = findFronts(h);
+  if (!fr) return out;
+  for (const xF of [fr.xR, fr.xL]) {
+    if (Math.abs(xF) < 3000) continue;
+    const xh = xF - Math.sign(xF) * 1300;
+    for (let i = 0; i < NX; i++) {
+      if (h[i] < fr.thr * 0.5) continue;
+      out[i] *= 1 + 0.7 * Math.exp(-(((XC[i] - xh) / 1100) ** 2));
+    }
+  }
+  return out;
+}
+
+function drawXsec() {
+  const cv = $('xsec');
+  const W = cv.clientWidth, Hc = Math.round(Math.max(260, Math.min(440, W * 0.44)));
+  const { ctx } = fit(cv, Hc);
+  const pl = 44, pr = 10, pt = 8, pb = 26, pw = W - pl - pr, phh = Hc - pt - pb;
+  const X = x => pl + (x - X0) / XLEN * pw, Z = z => pt + phh - z / ZMAX * phh;
+  const ph = state.phys, s = state.sim, dd = ph.dd;
+  ctx.clearRect(0, 0, W, Hc);
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(pl, pt, pw, phh); ctx.clip();
+  const sky = ctx.createLinearGradient(0, pt, 0, pt + phh);
+  sky.addColorStop(0, COL['sky-top']); sky.addColorStop(1, COL['sky-bot']);
+  ctx.fillStyle = sky; ctx.fillRect(pl, pt, pw, phh);
+
+  // Cold pool (outside the downdraft column when there is one)
+  const haveCol = dd.reached && ph.gSrc > 0;
+  const hd = displayDepth(s.h);
+  for (let i = 0; i < NX; i++) {
+    if (hd[i] < 8 || (haveCol && Math.abs(XC[i]) < COLW)) continue;
+    const b = s.h[i] > HDRY ? s.hb[i] / s.h[i] : 0;
+    ctx.fillStyle = cpColor(b * dd.TvS / G);
+    ctx.fillRect(X(XC[i] - DX / 2), Z(hd[i]), X(XC[i] + DX / 2) - X(XC[i] - DX / 2) + 0.6, Z(0) - Z(hd[i]));
+  }
+  // Downdraft column, colored by the downdraft parcel's temperature deficit at each height
+  const pts = dd.path;
+  for (let j = 0; j < pts.length - 1; j += 4) {
+    const a = pts[j], b = pts[Math.min(j + 4, pts.length - 1)];
+    const dT = a.T - a.Te;
+    if (dT >= -0.2) continue;
+    ctx.fillStyle = cpColor(-dT);
+    ctx.globalAlpha = haveCol ? 1 : Math.min(0.55, -dT / 14);
+    ctx.fillRect(X(-COLW), Z(a.z), X(COLW) - X(-COLW), Z(b.z) - Z(a.z) + 1);
+  }
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = COL['cp-strong']; ctx.lineWidth = 1.5;
+  strokeDepth(ctx, hd, X, Z, haveCol);
+
+  // Rain shaft
+  const zb = Math.min(ph.zLCL, ZMAX - 250);
+  const nRain = Math.round(20 + state.par.rain * 1.1);
+  const fallPx = Z(0) - Z(zb);
+  const evapFrac = Math.max(0, Math.min(0.85, dd.evapTot / (dd.ql * 3 + 1e-9)));
+  ctx.strokeStyle = COL.rain; ctx.lineWidth = 1.2;
+  for (let k = 0; k < nRain; k++) {
+    const r = RAIN[k];
+    const x = X(r.x * 4500);
+    for (let m = 0; m < 3; m++) {
+      const fpos = (r.ph + m / 3 + tReal * 0.9) % 1;
+      const y = Z(zb) + fpos * fallPx;
+      ctx.globalAlpha = 0.8 * (1 - evapFrac * fpos);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 2, y + 9 * r.len); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // Parent cloud
+  ctx.fillStyle = COL.cloud;
+  const cx1 = X(-6500), cx2 = X(6500), cy = Z(zb);
+  ctx.fillRect(cx1, pt - 5, cx2 - cx1, cy - pt + 5);
+  const rr = Math.max(10, (cx2 - cx1) / 9);
+  for (let y = cy; y > pt - rr; y -= rr * 0.9) {
+    ctx.beginPath(); ctx.arc(cx1, y, rr * 0.75, 0, 7); ctx.arc(cx2, y, rr * 0.75, 0, 7); ctx.fill();
+  }
+  for (let x = cx1; x <= cx2; x += rr * 0.9) { ctx.beginPath(); ctx.arc(x, cy - rr * 0.25, rr * 0.55, 0, 7); ctx.fill(); }
+
+  // Downdraft arrow: down the column, then turning outward along the ground
+  const zStop = dd.reached ? 0 : (ph.zOfP(dd.stopP));
+  const zTopArrow = Math.min(ph.zSrc, ZMAX - 200);
+  const lw = 2 + Math.min(dd.w, 30) / 5;
+  ctx.lineWidth = lw;
+  if (haveCol) {
+    const zTurn = Math.min(900, 0.5 * zTopArrow);
+    ctx.strokeStyle = COL.surface; ctx.fillStyle = COL.surface;
+    ctx.beginPath(); ctx.moveTo(X(0), Z(zTopArrow)); ctx.lineTo(X(0), Z(zTurn)); ctx.stroke();
+    for (const sgn of [-1, 1]) curveArrow(ctx, X(0), Z(zTurn), X(0), Z(120), X(sgn * (COLW + 2500)), Z(150), 8 + lw);
+  } else if (zTopArrow - zStop > 150) {
+    ctx.strokeStyle = COL.down; ctx.fillStyle = COL.down;
+    arrow(ctx, X(0), Z(zTopArrow), X(0), Z(zStop + 120), 8 + lw);
+  }
+
+  // Reference levels
+  ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.strokeStyle = COL.muted; ctx.fillStyle = COL.muted;
+  ctx.font = '11px system-ui, -apple-system, sans-serif';
+  const refLine = (z, label) => {
+    if (z === null || z > ZMAX - 50 || z < 30) return;
+    ctx.beginPath(); ctx.moveTo(pl, Z(z)); ctx.lineTo(pl + pw, Z(z)); ctx.stroke();
+    ctx.fillText(label, pl + 6, Z(z) - 4);
+  };
+  refLine(ph.zLCL, `LCL ${km(ph.zLCL)}`);
+  refLine(ph.zFrz, `0 °C ${ph.zFrz !== null ? km(ph.zFrz) : ''}`);
+  ctx.setLineDash([]);
+
+  const st = s.stats, fr = st && st.fr;
+  // Kelvin–Helmholtz billows and outflow arrows
+  if (fr) {
+    for (const side of ['R', 'L']) {
+      const sd = st[side]; if (!sd || sd.xF < 3000 || sd.H < 120) continue;
+      const sgn = side === 'R' ? 1 : -1;
+      ctx.strokeStyle = COL['cp-strong']; ctx.lineWidth = 1.3;
+      for (let k = 0; k < 3; k++) {
+        const xb = sgn * (sd.xF - 2400 - k * 1500 - ((tReal * 400) % 1500));
+        if (sgn * xb < COLW + 500) continue;
+        const y = Z(sampleAt(hd, xb));
+        const r = 3 + Math.min(5, sd.H / 200);
+        ctx.beginPath();
+        ctx.arc(X(xb), y - r * 0.6, r, sgn > 0 ? Math.PI * 0.9 : Math.PI * 0.1, sgn > 0 ? Math.PI * 2.4 : -Math.PI * 1.4, sgn < 0);
+        ctx.stroke();
+      }
+      const xa = sgn * sd.xF * 0.55, u = Math.abs(sampleAt(s.hu, xa) / Math.max(sampleAt(s.h, xa), 1));
+      const len = Math.min(60, 8 + u * 2.5);
+      ctx.strokeStyle = COL.text; ctx.fillStyle = COL.text; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.7;
+      const ya = Z(Math.min(140, sd.H * 0.35));
+      arrow(ctx, X(xa) - sgn * len / 2, ya, X(xa) + sgn * len / 2, ya, 6);
+      ctx.globalAlpha = 1;
+    }
+    // New cells growing over the gust fronts
+    for (const side of ['R', 'L']) {
+      const v = s.cells[side], sd = st[side];
+      if (v < 0.02 || !sd) continue;
+      const sgn = side === 'R' ? 1 : -1, xc = sgn * (sd.xF + 1200);
+      const top = Math.min(ph.zLCL + v * (6000 - ph.zLCL + 2000), ZMAX + 500);
+      const half = 1200 + 1300 * Math.min(1, v * 2);
+      const base = Math.max(ph.zLCL, 1.7 * sd.H);   // air lifted over the head condenses above it
+      ctx.globalAlpha = 0.95;
+      if (top > base + 150) drawCloud(ctx, X(xc - half), X(xc + half), Z(base), Z(top), COL.cloud);
+      ctx.globalAlpha = 1;
+      if (side === 'R' && sd.status === 'deep' && st.ratio !== null && v > 0.3) {
+        const tilt = st.ratio > 1.3 ? -3500 : st.ratio < 0.7 ? 3500 : 0;
+        ctx.strokeStyle = COL['env-t']; ctx.fillStyle = COL['env-t']; ctx.lineWidth = 2.5;
+        const z1 = ph.zLCL + 200, z2 = Math.min(ph.zLCL + 2600, ZMAX - 200);
+        arrow(ctx, X(xc), Z(z1), X(xc + tilt), Z(z2), 8);
+        ctx.font = '600 11px system-ui, -apple-system, sans-serif'; ctx.fillStyle = COL.text;
+        const lab = tilt < 0 ? 'updraft tilts upshear' : tilt > 0 ? 'updraft tilts downshear' : 'upright updraft';
+        ctx.textAlign = 'right'; ctx.fillText(lab, Math.min(X(xc + tilt) - 10, pl + pw - 4), Z(z2) + 4); ctx.textAlign = 'left';
+      }
+    }
+  }
+
+  if (fr) {
+    // Inflow lifted over the right gust front
+    const sR = st.R;
+    if (sR && sR.xF > 3000) {
+      const xs = Math.min(sR.xF + 12000, 39000), xf = X(sR.xF);
+      const zl = Math.min(sR.lift, ZMAX - 300);
+      ctx.strokeStyle = COL['env-t']; ctx.fillStyle = COL['env-t']; ctx.lineWidth = 2; ctx.globalAlpha = 0.85;
+      ctx.beginPath(); ctx.moveTo(X(xs), Z(200));
+      ctx.bezierCurveTo(xf + 40, Z(200), xf + 6, Z(zl * 0.5), xf + 2, Z(zl));
+      ctx.stroke();
+      arrow(ctx, xf + 3, Z(zl) + 12, xf + 2, Z(zl), 7);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = COL.text; ctx.font = '11px system-ui, -apple-system, sans-serif';
+      const lab = `lifted ≈ ${km(sR.lift)}`;
+      const lx = Math.min(xf + 8, pl + pw - ctx.measureText(lab).width - 4);
+      ctx.fillText(lab, lx, Z(zl) - 6);
+    }
+  }
+
+  // Ghost outline at the same model time
+  if (state.ghost && state.ghost.snaps.length) {
+    const gs = state.ghost.snaps;
+    let snap = gs[gs.length - 1];
+    for (const e of gs) if (e.t >= s.t - 1e-6) { snap = e; break; }
+    const gh = displayDepth(snap.h);
+    ctx.strokeStyle = COL.text; ctx.lineWidth = 1.3; ctx.setLineDash([5, 4]);
+    strokeDepth(ctx, gh, X, Z, haveCol);
+    ctx.setLineDash([]);
+  }
+
+  // Station mast
+  const xsP = X(state.stationKm * 1000);
+  ctx.strokeStyle = COL.text; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(xsP, Z(0)); ctx.lineTo(xsP, Z(0) - 18); ctx.stroke();
+  ctx.fillStyle = COL.accent; ctx.beginPath(); ctx.moveTo(xsP, Z(0) - 18); ctx.lineTo(xsP + 9, Z(0) - 15); ctx.lineTo(xsP, Z(0) - 12); ctx.fill();
+
+  // Messages
+  ctx.font = '600 12px system-ui, -apple-system, sans-serif'; ctx.fillStyle = COL.text;
+  ctx.fillText(`t = ${fmtClock(s.t)}`, pl + 8, pt + 16);
+  if (!dd.reached || ph.gSrc === 0) {
+    const msg = !dd.reached
+      ? `The downdraft stalls at ${km(ph.zOfP(dd.stopP))}: it warms to the environment's temperature before reaching the ground, so no cold pool forms.`
+      : 'The downdraft reaches the ground but is barely colder than its surroundings, so no significant cold pool forms.';
+    ctx.font = '12px system-ui, -apple-system, sans-serif';
+    wrapText(ctx, msg, pl + pw / 2 + 20, pt + 40, pw / 2 - 40, 16);
+  }
+  ctx.restore();
+
+  // Ground and axes
+  ctx.fillStyle = COL.ground; ctx.fillRect(pl, Z(0), pw, 3);
+  ctx.fillStyle = COL.muted; ctx.font = '11px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  for (let x = -40; x <= 40; x += 10) ctx.fillText(`${x}`, X(x * 1000), Hc - 9);
+  ctx.textAlign = 'right';
+  for (let z = 0; z <= 6; z++) ctx.fillText(`${z} km`, pl - 6, Z(z * 1000) + 4);
+  ctx.textAlign = 'left';
+  const vex = (phh / ZMAX) / (pw / XLEN);
+  ctx.textAlign = 'right';
+  ctx.fillText(`x (km) · vertical exaggeration ×${vex.toFixed(0)}`, pl + pw - 6, pt + 14);
+  ctx.textAlign = 'left';
+}
+
+// Top of the cold pool, optionally leaving a gap where the downdraft column is drawn
+function strokeDepth(ctx, hd, X, Z, skipCol) {
+  ctx.beginPath();
+  let pen = false;
+  for (let i = 0; i < NX; i++) {
+    if (skipCol && Math.abs(XC[i]) < COLW) { pen = false; continue; }
+    const y = Z(hd[i] < 8 ? 0 : hd[i]);
+    pen ? ctx.lineTo(X(XC[i]), y) : ctx.moveTo(X(XC[i]), y);
+    pen = true;
+  }
+  ctx.stroke();
+}
+
+function curveArrow(ctx, x0, y0, cx, cy, x1, y1, head = 7) {
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke();
+  const a = Math.atan2(y1 - cy, x1 - cx);
+  ctx.beginPath(); ctx.moveTo(x1, y1);
+  ctx.lineTo(x1 - head * Math.cos(a - 0.45), y1 - head * Math.sin(a - 0.45));
+  ctx.lineTo(x1 - head * Math.cos(a + 0.45), y1 - head * Math.sin(a + 0.45));
+  ctx.closePath(); ctx.fill();
+}
+
+function drawCloud(ctx, x1, x2, yBase, yTop, color) {
+  const w = x2 - x1, r = Math.max(6, Math.min(w / 4, 26));
+  ctx.fillStyle = color;
+  ctx.fillRect(x1, yTop, w, yBase - yTop);
+  for (let y = yBase - r * 0.6; y > yTop; y -= r * 1.1) {
+    ctx.beginPath(); ctx.arc(x1, y, r * 0.7, 0, 7); ctx.arc(x2, y, r * 0.7, 0, 7); ctx.fill();
+  }
+  for (let x = x1 + r * 0.6; x < x2; x += r * 1.1) { ctx.beginPath(); ctx.arc(x, yTop, r * 0.8, 0, 7); ctx.fill(); }
+  ctx.beginPath(); ctx.arc(x1 + w / 2, yTop - r * 0.4, r, 0, 7); ctx.fill();
+}
+
+function wrapText(ctx, text, x, y, maxW, lh) {
+  const words = text.split(' '); let line = '';
+  for (const w of words) {
+    const t = line ? line + ' ' + w : w;
+    if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; }
+    else line = t;
+  }
+  if (line) ctx.fillText(line, x, y);
+}
+
+/* ======================================================================
+   Skew-T log-p
+   ====================================================================== */
+const SK = { pTop: 100, pBot: 1050, tL: -40, tR: 50 };
+let skG = null, skBg = null;
+function skGeom() {
+  const cv = $('skewt');
+  const W = cv.clientWidth, H = Math.round(Math.max(340, Math.min(560, W * 1.05)));
+  const g = { W, H, l: 40, r: 44, t: 8, b: 26 };
+  g.w = W - g.l - g.r; g.h = H - g.t - g.b;
+  g.y = p => g.t + g.h * Math.log(p / SK.pTop) / Math.log(SK.pBot / SK.pTop);
+  g.x = (T, p) => g.l + (T - SK.tL) / (SK.tR - SK.tL) * g.w + (g.t + g.h - g.y(p));
+  g.T = (x, p) => (x - g.l - (g.t + g.h - g.y(p))) * (SK.tR - SK.tL) / g.w + SK.tL;
+  return g;
+}
+
+function buildSkewBg(g) {
+  const c = document.createElement('canvas'), d = DPR();
+  c.width = Math.round(g.W * d); c.height = Math.round(g.H * d);
+  const ctx = c.getContext('2d'); ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.save(); ctx.beginPath(); ctx.rect(g.l, g.t, g.w, g.h); ctx.clip();
+  const line = (pts, color, w = 1, dash = []) => {
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath();
+    pts.forEach(([T, p], i) => { const x = g.x(T, p), y = g.y(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+  for (let T = -120; T <= 50; T += 10) line([[T, SK.pBot], [T, SK.pTop]], T === 0 ? COL['grid-strong'] : COL.grid, T === 0 ? 1.4 : 1);
+  for (let p = 1000; p >= 100; p -= 100) { ctx.strokeStyle = COL.grid; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(g.l, g.y(p)); ctx.lineTo(g.l + g.w, g.y(p)); ctx.stroke(); }
+  for (let th = 250; th <= 470; th += 10) {
+    const pts = []; for (let p = SK.pBot; p >= SK.pTop; p -= 10) pts.push([th * Math.pow(p / 1000, KAPPA) - K0, p]);
+    line(pts, COL['grid-strong'], 0.8);
+  }
+  for (let T0 = -16; T0 <= 36; T0 += 4) {
+    const pts = []; let T = moistT(T0, 1000, SK.pBot);
+    for (let p = SK.pBot; p >= 200; p -= 10) { if (p < SK.pBot) T = moistT(T, p + 10, p); pts.push([T, p]); }
+    line(pts, COL.grid, 1, [6, 3]);
+  }
+  for (const w of [0.5, 1, 2, 4, 7, 10, 16, 24]) {
+    const pts = []; for (let p = SK.pBot; p >= 500; p -= 25) pts.push([tdFromR(w / 1000, p), p]);
+    line(pts, COL.grid, 1, [1.5, 3]);
+    ctx.fillStyle = COL.muted; ctx.font = '9px system-ui, -apple-system, sans-serif';
+    ctx.fillText(w, g.x(tdFromR(w / 1000, 520), 520) - 4, g.y(520));
+  }
+  ctx.restore();
+  ctx.fillStyle = COL.muted; ctx.font = '10px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'right';
+  for (let p = 1000; p >= 100; p -= 100) ctx.fillText(p, g.l - 4, g.y(p) + 3);
+  ctx.textAlign = 'center';
+  for (let T = -40; T <= 50; T += 10) ctx.fillText(T, g.x(T, SK.pBot), g.t + g.h + 13);
+  ctx.fillText('T (°C)', g.l + g.w / 2, g.t + g.h + 24);
+  ctx.save(); ctx.translate(11, g.t + g.h / 2); ctx.rotate(-Math.PI / 2); ctx.fillText('p (hPa)', 0, 0); ctx.restore();
+  ctx.strokeStyle = COL.border; ctx.lineWidth = 1; ctx.strokeRect(g.l, g.t, g.w, g.h);
+  return c;
+}
+
+function drawSkew() {
+  const cv = $('skewt');
+  const g = skGeom();
+  if (!skBg || !skG || skG.W !== g.W || skG.H !== g.H) skBg = buildSkewBg(g);
+  skG = g;
+  const { ctx } = fit(cv, g.H);
+  ctx.clearRect(0, 0, g.W, g.H);
+  ctx.drawImage(skBg, 0, 0, g.W, g.H);
+  const ph = state.phys, snd = state.snd;
+  ctx.save(); ctx.beginPath(); ctx.rect(g.l, g.t, g.w, g.h); ctx.clip();
+
+  const band = (Ta, Tb, k1, k2, color, cond) => {   // shade between curves on fine grid
+    ctx.fillStyle = color;
+    for (let k = k1; k < k2; k++) {
+      if (!cond(k)) continue;
+      const p0 = ph.P[k], p1 = ph.P[k + 1];
+      ctx.beginPath();
+      ctx.moveTo(g.x(Ta(k), p0), g.y(p0)); ctx.lineTo(g.x(Ta(k + 1), p1), g.y(p1));
+      ctx.lineTo(g.x(Tb(k + 1), p1), g.y(p1)); ctx.lineTo(g.x(Tb(k), p0), g.y(p0));
+      ctx.closePath(); ctx.fill();
+    }
+  };
+  const n = ph.P.length;
+  if (ph.lfc >= 0) band(k => ph.Tp[k], k => ph.Te[k], ph.lfc - 1 >= 0 ? ph.lfc - 1 : 0, ph.el + 1 < n ? ph.el + 1 : n - 1, COL['cape-fill'], k => ph.Tp[k] > ph.Te[k] || ph.Tp[k + 1] > ph.Te[k + 1]);
+  if (ph.lfc >= 0) band(k => ph.Tp[k], k => ph.Te[k], 0, ph.lfc, COL['cin-fill'], k => ph.Tp[k] < ph.Te[k]);
+
+  // Model downdraft negative buoyancy
+  const dp = ph.dd.path;
+  ctx.fillStyle = COL['down-fill'];
+  for (let j = 0; j < dp.length - 1; j += 2) {
+    const a = dp[j], b = dp[Math.min(j + 2, dp.length - 1)];
+    if (a.T >= a.Te && b.T >= b.Te) continue;
+    ctx.beginPath();
+    ctx.moveTo(g.x(a.T, a.p), g.y(a.p)); ctx.lineTo(g.x(b.T, b.p), g.y(b.p));
+    ctx.lineTo(g.x(b.Te, b.p), g.y(b.p)); ctx.lineTo(g.x(a.Te, a.p), g.y(a.p));
+    ctx.closePath(); ctx.fill();
+  }
+
+  const curve = (pts, color, w, dash = []) => {
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath();
+    pts.forEach(([T, p], i) => { const x = g.x(T, p), y = g.y(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+  if (state.ghost) {
+    ctx.globalAlpha = 0.5;
+    curve(LEVELS.map((p, i) => [state.ghost.snd.T[i], p]), COL['env-t'], 1.5, [5, 4]);
+    curve(LEVELS.map((p, i) => [state.ghost.snd.Td[i], p]), COL['env-td'], 1.5, [5, 4]);
+    ctx.globalAlpha = 1;
+  }
+  curve(ph.P.map((p, k) => [ph.Tp[k], p]), COL.parcel, 1.4, [6, 4]);
+  curve(ph.Tdc.map((T, k) => [T, ph.P[k]]), COL.down, 1.5, [2, 3]);
+  curve(dp.map(e => [e.T, e.p]), COL.down, 2.2);
+  curve(LEVELS.map((p, i) => [snd.Td[i], p]), COL['env-td'], 2.6);
+  curve(LEVELS.map((p, i) => [snd.T[i], p]), COL['env-t'], 2.6);
+  // Super-adiabatic segments
+  ph.superLayers.forEach(i => {
+    ctx.strokeStyle = COL.warn; ctx.lineWidth = 6; ctx.globalAlpha = 0.6; ctx.beginPath();
+    ctx.moveTo(g.x(snd.T[i], LEVELS[i]), g.y(LEVELS[i])); ctx.lineTo(g.x(snd.T[i + 1], LEVELS[i + 1]), g.y(LEVELS[i + 1]));
+    ctx.stroke(); ctx.globalAlpha = 1;
+  });
+
+  // Level markers
+  ctx.font = '600 10px system-ui, -apple-system, sans-serif'; ctx.fillStyle = COL.text;
+  const mark = (p, T, label) => {
+    if (!p) return;
+    const x = g.x(T, p), y = g.y(p);
+    ctx.strokeStyle = COL.text; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(x + 4, y); ctx.lineTo(x + 16, y); ctx.stroke();
+    ctx.fillText(label, x + 19, y + 3);
+  };
+  mark(ph.L.p, ph.L.T, 'LCL');
+  if (ph.pLFC && Math.abs(ph.pLFC - ph.L.p) > 8) mark(ph.pLFC, interpLev(snd.T, ph.pLFC), 'LFC');
+  if (ph.pEL) mark(ph.pEL, interpLev(snd.T, ph.pEL), 'EL');
+  ctx.fillStyle = COL.down; ctx.textAlign = 'right';
+  const sx = Math.min(g.x(ph.dd.path[0].T, ph.pSrc), g.x(interpLev(snd.Td, ph.pSrc), ph.pSrc));
+  ctx.fillText('downdraft source →', sx - 8, g.y(ph.pSrc) + 3);
+  ctx.textAlign = 'left';
+
+  // Draggable handles
+  LEVELS.forEach((p, i) => {
+    for (const which of ['Td', 'T']) {
+      const x = g.x(snd[which][i], p), y = g.y(p);
+      const hot = state.drag ? (state.drag.i === i && state.drag.which === which) : (state.hover && state.hover.i === i && state.hover.which === which);
+      ctx.beginPath(); ctx.arc(x, y, hot ? 7 : 4.5, 0, 7);
+      ctx.fillStyle = COL.surface; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = which === 'T' ? COL['env-t'] : COL['env-td']; ctx.stroke();
+    }
+  });
+  ctx.restore();
+
+  // Height labels at the right edge
+  ctx.fillStyle = COL.muted; ctx.font = '10px system-ui, -apple-system, sans-serif'; ctx.textAlign = 'left';
+  for (let p = 1000; p >= 100; p -= 100) ctx.fillText(`${(ph.zOfP(p) / 1000).toFixed(1)} km`, g.l + g.w + 4, g.y(p) + 3);
+
+  // Drag tooltip
+  const tip = state.drag || state.hover;
+  if (tip) {
+    const i = tip.i, p = LEVELS[i], T = snd.T[i], Td = snd.Td[i];
+    const txt = `${p} hPa · T ${T.toFixed(1)} °C · Td ${Td.toFixed(1)} °C · RH ${f0(rhOf(T, Td))} %`;
+    ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+    const tw = ctx.measureText(txt).width + 12;
+    let x = g.x(snd[tip.which][i], p) + 12, y = g.y(p) - 24;
+    x = Math.min(x, g.W - tw - 2); y = Math.max(y, 2);
+    ctx.fillStyle = COL.text; ctx.globalAlpha = 0.9; ctx.fillRect(x, y, tw, 20); ctx.globalAlpha = 1;
+    ctx.fillStyle = COL.surface; ctx.fillText(txt, x + 6, y + 14);
+  }
+}
+
+function skewPointer() {
+  const cv = $('skewt');
+  const pos = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const hit = (pt, touch) => {
+    const g = skG, R = touch ? 22 : 11;
+    let best = null, bd = R * R;
+    LEVELS.forEach((p, i) => {
+      for (const which of ['T', 'Td']) {
+        const dx = g.x(state.snd[which][i], p) - pt.x, dy = g.y(p) - pt.y, d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = { i, which }; }
+      }
+    });
+    return best;
+  };
+  cv.addEventListener('pointerdown', e => {
+    const h = hit(pos(e), e.pointerType !== 'mouse');
+    if (!h) return;
+    state.drag = h; cv.setPointerCapture(e.pointerId); e.preventDefault();
+    drawSkew();
+  });
+  cv.addEventListener('pointermove', e => {
+    const pt = pos(e);
+    if (!state.drag) {
+      const h = hit(pt, e.pointerType !== 'mouse');
+      const changed = JSON.stringify(h) !== JSON.stringify(state.hover);
+      state.hover = h; cv.style.cursor = h ? 'ew-resize' : 'default';
+      if (changed) drawSkew();
+      return;
+    }
+    const { i, which } = state.drag;
+    let v = Math.round(skG.T(pt.x, LEVELS[i]) * 10) / 10;
+    v = Math.max(-95, Math.min(50, v));
+    if (which === 'T') {
+      state.snd.T[i] = v;
+      if (state.snd.Td[i] > v) state.snd.Td[i] = v;
+    } else {
+      state.snd.Td[i] = Math.min(v, state.snd.T[i]);
+    }
+    if (state.mode !== 'custom') setMode('custom', false);
+    recompute();
+  });
+  const end = () => { if (state.drag) { state.drag = null; drawSkew(); } };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  cv.addEventListener('pointerleave', () => { if (!state.drag && state.hover) { state.hover = null; drawSkew(); } });
+}
+
+/* ======================================================================
+   Station time series
+   ====================================================================== */
+function drawStation() {
+  const cv = $('station');
+  const W = cv.clientWidth, Hc = Math.round(Math.max(300, Math.min(420, W * 0.8)));
+  const { ctx } = fit(cv, Hc);
+  ctx.clearRect(0, 0, W, Hc);
+  const pl = 46, pr = 10, pt = 6, pb = 24, gap = 14;
+  const pw = W - pl - pr, sh = (Hc - pt - pb - 2 * gap) / 3;
+  const data = state.sim.station, gdata = state.ghost ? state.ghost.station : [];
+  const X = t => pl + t / T_END * pw;
+  const Ts = state.phys.sfcT;
+  let tmin = Ts - 4, pmax = 2, wmax = 10;
+  [...data, ...gdata].forEach(e => { tmin = Math.min(tmin, e.T - 1); pmax = Math.max(pmax, e.dp * 1.15); wmax = Math.max(wmax, e.wind * 1.15); });
+  const strips = [
+    { key: 'T', label: 'T (°C)', lo: Math.floor(tmin), hi: Math.ceil(Math.max(Ts + 1, ...gdata.map(e => e.T + 0.5))), color: COL['env-t'] },
+    { key: 'dp', label: 'Δp (hPa)', lo: 0, hi: Math.ceil(pmax), color: COL.accent },
+    { key: 'wind', label: 'Wind (m/s)', lo: 0, hi: Math.ceil(wmax / 5) * 5, color: COL.down }
+  ];
+  ctx.font = '10px system-ui, -apple-system, sans-serif';
+  strips.forEach((sp, k) => {
+    const y0 = pt + k * (sh + gap), Y = v => y0 + sh - (v - sp.lo) / Math.max(sp.hi - sp.lo, 1e-6) * sh;
+    ctx.strokeStyle = COL.border; ctx.lineWidth = 1; ctx.strokeRect(pl, y0, pw, sh);
+    ctx.fillStyle = COL.muted; ctx.textAlign = 'right';
+    ctx.fillText(sp.hi, pl - 4, y0 + 9); ctx.fillText(sp.lo, pl - 4, y0 + sh);
+    ctx.textAlign = 'left'; ctx.fillStyle = COL.text; ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.fillText(sp.label, pl + 6, y0 + 13); ctx.font = '10px system-ui, -apple-system, sans-serif';
+    const plot = (arr, dash, alpha) => {
+      if (arr.length < 2) return;
+      ctx.save(); ctx.beginPath(); ctx.rect(pl, y0, pw, sh); ctx.clip();
+      ctx.strokeStyle = dash ? COL.text : sp.color; ctx.globalAlpha = alpha; ctx.lineWidth = dash ? 1.2 : 2; ctx.setLineDash(dash ? [4, 3] : []);
+      ctx.beginPath(); arr.forEach((e, i) => { const x = X(e.t), y = Y(e[sp.key]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
+      ctx.restore();
+    };
+    plot(gdata, true, 0.55);
+    plot(data, false, 1);
+  });
+  ctx.strokeStyle = COL.muted; ctx.setLineDash([2, 3]); ctx.beginPath();
+  ctx.moveTo(X(state.sim.t), pt); ctx.lineTo(X(state.sim.t), Hc - pb); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = COL.muted; ctx.textAlign = 'center';
+  for (let m = 0; m <= 60; m += 10) ctx.fillText(`${m}`, X(m * 60), Hc - 9);
+  ctx.textAlign = 'left'; ctx.fillText('min', pl + pw - 22, Hc - 9);
+}
+
+/* ======================================================================
+   Main loop
+   ====================================================================== */
+let lastFrame = null;
+function frame(ts) {
+  if (lastFrame === null) lastFrame = ts;
+  const dtReal = Math.min(0.1, (ts - lastFrame) / 1000);
+  lastFrame = ts;
+  tReal += dtReal;
+  if (state.playing && !state.finished) advance(dtReal * state.speed);
+  $('clock').textContent = fmtClock(state.sim.t);
+  drawXsec();
+  drawStation();
+  updateReadouts(false);
+  requestAnimationFrame(frame);
+}
+
+function init() {
+  readColors();
+  buildControls();
+  buildReadouts();
+  skewPointer();
+  state.snd = buildSounding(state.par);
+  syncControls();
+  setMode('slider', false);
+  recompute();
+  // Optional deep link for demos: #t=<seconds> starts the run at that model time
+  const m = location.hash.match(/t=(\d+)/);
+  const jump = t => { while (state.sim.t < Math.min(t, T_END) - 1e-6) advance(10); };
+  if (m) jump(+m[1]);
+  const m2 = location.hash.match(/preset=(\w+)/);
+  if (m2 && PRESETS[m2[1]]) { $('presetSel').value = m2[1]; applyPreset(m2[1]); if (m) jump(+m[1]); }
+  const redrawAll = () => { readColors(); skBg = null; drawSkew(); };
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redrawAll);
+  new ResizeObserver(() => { skBg = null; drawSkew(); }).observe($('skewt'));
+  requestAnimationFrame(frame);
+}
+init();
+</script>
+</body>
+</html>
