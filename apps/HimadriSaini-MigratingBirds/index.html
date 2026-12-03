@@ -22,6 +22,7 @@ button{padding:7px 16px;font-size:14px;border:0;border-radius:6px;background:#0b
 <div id="st">Loading wind data&hellip;</div>
 <div class="row">
 <label>Destination<select id="dest"><option value="0">Sydney</option><option value="1">Brisbane</option><option value="2">Melbourne</option><option value="3">Hobart</option><option value="4">Cairns (longest)</option></select></label>
+<label>Arrival radius: <b id="arv"></b> km<input id="ar" type="range" min="25" max="300" step="25" value="100"></label>
 <label>Steering<select id="strat"><option value="all">All three</option><option value="0">Fixed heading</option><option value="1">Re-aim at goal</option><option value="2">Angle into crosswind</option></select></label>
 <label>Airspeed: <b id="asv"></b> m/s<input id="as" type="range" min="8" max="30" step="1" value="22"></label>
 <label>Flight level<select id="lv"><option value="7">1000 hPa (~0.1 km)</option><option value="6">925 hPa (~0.8 km)</option><option value="5" selected>850 hPa (~1.5 km)</option><option value="4">700 hPa (~3 km)</option><option value="3">500 hPa (~5.5 km)</option><option value="2">400 hPa (~7 km)</option><option value="1">300 hPa (~9 km)</option><option value="0">200 hPa (~12 km)</option></select></label>
@@ -36,12 +37,12 @@ button{padding:7px 16px;font-size:14px;border:0;border-radius:6px;background:#0b
 <p><span class="k" style="background:#ff6b1a"></span><b>Fixed heading:</b> the bird points toward the destination when it leaves and never changes direction, so the wind pushes it off course.
 <br><span class="k" style="background:#6d28d9"></span><b>Re-aim at goal:</b> the bird points at the destination every few minutes. It always faces the right way but the wind still pushes it sideways, so its path curves.
 <br><span class="k" style="background:#047857"></span><b>Angle into crosswind:</b> the bird points partly into the wind so that it travels in a straight line to the destination.</p>
-<p>A bird <b>arrives</b> within 50 km of the destination. It is <b>lost</b> if it runs out of fuel (hours in the air), and flagged <b>out of data</b> if it is still flying when the five days of wind records end. Try setting wind strength to 0%: every bird should then take distance &divide; airspeed, with no help or hindrance (fixed-heading birds take a slightly longer route). This simple model ignores fuel burn changing with speed, rest stops and bird behaviour beyond steering.</p></details>
+<p>A bird <b>arrives</b> within the arrival radius (the dashed red circle) of the destination, then lands: it joins the &ldquo;Arrived&rdquo; box beside the destination so you can count who made it. Birds that are lost or out of data become grey dots where they stopped. It is <b>lost</b> if it runs out of fuel (hours in the air), and flagged <b>out of data</b> if it is still flying when the five days of wind records end. Try setting wind strength to 0%: every bird should then take distance &divide; airspeed, with no help or hindrance (fixed-heading birds take a slightly longer route). This simple model ignores fuel burn changing with speed, rest stops and bird behaviour beyond steering.</p></details>
 <script>
 const R=6371e3,LAT0=-5.375,LON0=90.375,NT=41,NL=8,NY=55,NX=90,TMAX=120,DT=.25;
 const LEV=[200,300,400,500,700,850,925,1000],COL=['#ff6b1a','#6d28d9','#047857'],NAME=['Fixed heading','Re-aim at goal','Angle into crosswind'];
-const SLAT=-43.5,SLON=172.6,ARR=50e3,rad=Math.PI/180,DESTS=[['Sydney',-33.9,151.2],['Brisbane',-27.5,153.0],['Melbourne',-37.8,145.0],['Hobart',-42.9,147.3],['Cairns',-16.9,145.8]];
-let GLAT,GLON,GNAME;
+const SLAT=-43.5,SLON=172.6,rad=Math.PI/180,DESTS=[['Sydney',-33.9,151.2],['Brisbane',-27.5,153.0],['Melbourne',-37.8,145.0],['Hobart',-42.9,147.3],['Cairns',-16.9,145.8]];
+let GLAT,GLON,GNAME,ARR=100e3;
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d');
 let U,V,SP,LAND=[],WS=1,AS=22,LV=5,FUEL=96,DEP=0,N=20,paths=[],ct=0,playing=true,last=0;
 function interp(A,hasL,t,l,lat,lon){
@@ -72,14 +73,16 @@ function run(){
  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
  const specs=[...Array(N)].map(()=>({lat:SLAT+(rnd()-.5)*.8,lon:SLON+(rnd()-.5)*.8,t0:DEP*24+rnd()*6}));
  paths=[];for(let s=0;s<3;s++)specs.forEach(b=>paths.push(fly(s,b)));
- ct=DEP*24;table()}
+ ct=DEP*24;lastT='';table()}
 function med(a){a.sort((x,y)=>x-y);return a.length?a[a.length>>1]:NaN}
+let lastT='';
 function table(){
- const still=dist(SLAT,SLON,GLAT,GLON)/AS/3600;
- let h='<tr><th>Strategy</th><th>Arrived</th><th>Lost at sea</th><th>Out of data</th><th>Median flight (h)</th><th>vs still air (h)</th></tr>';
- for(let s=0;s<3;s++){const p=paths.filter(x=>x.s==s),a=p.filter(x=>x.st=='arrived'),m=med(a.map(x=>x.hrs));
-  h+=`<tr><td><span class="k" style="background:${COL[s]}"></span>${NAME[s]}</td><td>${a.length}/${p.length}</td><td>${p.filter(x=>x.st=='lost').length}</td><td>${p.filter(x=>x.st=='nodata').length}</td><td>${isNaN(m)?'-':m.toFixed(1)}</td><td>${isNaN(m)?'-':(m-still>=0?'+':'')+(m-still).toFixed(1)}</td></tr>`}
- $('res').innerHTML=h+`<tr><td colspan=6 style="color:#555">Still-air time (no wind) is ${still.toFixed(1)} h. Positive means the wind slowed the birds.</td></tr>`}
+ const still=dist(SLAT,SLON,GLAT,GLON)/AS/3600,fin=x=>ct>=x.t0+(x.P.length-1)*DT;
+ let h='<tr><th>Strategy</th><th>Arrived</th><th>Still flying</th><th>Lost at sea</th><th>Out of data</th><th>Median flight (h)</th><th>vs still air (h)</th></tr>';
+ for(let s=0;s<3;s++){const p=paths.filter(x=>x.s==s),a=p.filter(x=>fin(x)&&x.st=='arrived'),m=med(a.map(x=>x.hrs));
+  h+=`<tr><td><span class="k" style="background:${COL[s]}"></span>${NAME[s]}</td><td><b>${a.length}</b>/${p.length}</td><td>${p.filter(x=>!fin(x)).length}</td><td>${p.filter(x=>fin(x)&&x.st=='lost').length}</td><td>${p.filter(x=>fin(x)&&x.st=='nodata').length}</td><td>${isNaN(m)?'-':m.toFixed(1)}</td><td>${isNaN(m)?'-':(m-still>=0?'+':'')+(m-still).toFixed(1)}</td></tr>`}
+ h+=`<tr><td colspan=7 style="color:#555">Counts update as the birds fly. Still-air time (no wind) is ${still.toFixed(1)} h; positive means the wind slowed the birds.</td></tr>`;
+ if(h!==lastT){lastT=h;$('res').innerHTML=h}}
 const X=lon=>(lon-90)/90*900,Y=lat=>(-5-lat)/54.5*545;
 function bird(x,y,a,c,s,f){ // simple top-down bird pointing along its direction of travel; wings flap with f
  const w=s*(.55+.45*Math.sin(f));g.save();g.translate(x,y);g.rotate(a);g.shadowColor='#fff';g.shadowBlur=4;g.fillStyle=g.strokeStyle=c;g.lineWidth=2;g.lineCap='round';
@@ -94,21 +97,27 @@ function draw(){
  g.lineWidth=1.2;g.strokeStyle='rgba(10,40,80,.6)';g.fillStyle='rgba(10,40,80,.6)';
  for(let y=1;y<NY;y+=3)for(let x=1;x<NX;x+=3){const lat=LAT0-y,lon=LON0+x,[u,v]=wind(t,lat,lon,LV),px=X(lon),py=Y(lat),k=.9;
   g.beginPath();g.moveTo(px,py);g.lineTo(px+u*k,py-v*k);g.stroke();g.fillRect(px+u*k-1.2,py-v*k-1.2,2.6,2.6)}
+g.setLineDash([5,4]);g.strokeStyle='#dc2626';g.lineWidth=1.5;g.beginPath();g.ellipse(X(GLON),Y(GLAT),ARR/1e3/(111*Math.cos(GLAT*rad))*10,ARR/1e3/111*10,0,0,7);g.stroke();g.setLineDash([]);
  [[SLAT,SLON,'NZ start','#16a34a'],[GLAT,GLON,GNAME,'#dc2626']].forEach(a=>{const x=X(a[1]),y=Y(a[0]);g.fillStyle='#fff';g.beginPath();g.arc(x,y,8,0,7);g.fill();g.fillStyle=a[3];g.beginPath();g.arc(x,y,5.5,0,7);g.fill();
   g.font='bold 13px system-ui';g.lineWidth=3;g.strokeStyle='#fff';g.strokeText(a[2],x+11,y-8);g.fillStyle='#0b2a4a';g.fillText(a[2],x+11,y-8)});
  const lg=g.createLinearGradient(18,0,198,0);for(let i=0;i<=6;i++)lg.addColorStop(i/6,col(i/6));
  g.fillStyle='rgba(255,255,255,.85)';g.fillRect(10,501,200,34);g.fillStyle='#0b2a4a';g.font='11px system-ui';g.fillText('Wind speed: 0 (blue) to 30+ m/s (red)',16,515);g.fillStyle=lg;g.fillRect(16,521,180,8);
- const sel=$('strat').value;
+ const sel=$('strat').value,landed=[0,0,0];
  paths.forEach(p=>{if(sel!='all'&&p.s!=sel)return;const i=Math.min(Math.floor((ct-p.t0)/DT),p.P.length-1);if(i<0)return;
   g.strokeStyle=COL[p.s]+'bb';g.lineWidth=1.8;g.beginPath();for(let j=0;j<=i;j++){const q=p.P[j];j?g.lineTo(X(q[1]),Y(q[0])):g.moveTo(X(q[1]),Y(q[0]))}g.stroke();
-  const L=p.P.length,q=p.P[i],done=i==L-1,j0=i>0?i-1:0,j1=i>0?i:Math.min(1,L-1),a0=p.P[j0],a1=p.P[j1],dead=done&&p.st!='arrived';
-  bird(X(q[1]),Y(q[0]),Math.atan2(Y(a1[0])-Y(a0[0]),X(a1[1])-X(a0[1])),dead?'#777':COL[p.s],done&&p.st=='arrived'?9:7,dead?0:ct*5+p.t0*7)});
+  const L=p.P.length,q=p.P[i],done=i==L-1,j0=i>0?i-1:0,j1=i>0?i:Math.min(1,L-1),a0=p.P[j0],a1=p.P[j1];
+  if(done&&p.st=='arrived'){landed[p.s]++;return}
+  if(done){g.fillStyle='#777';g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.arc(X(q[1]),Y(q[0]),3.5,0,7);g.fill();g.stroke();return}
+  bird(X(q[1]),Y(q[0]),Math.atan2(Y(a1[0])-Y(a0[0]),X(a1[1])-X(a0[1])),COL[p.s],7,ct*5+p.t0*7)});
+ const ss=sel=='all'?[0,1,2]:[+sel],rw=Math.ceil(N/10)*8+4,bx=798,by=10;
+ g.fillStyle='rgba(255,255,255,.88)';g.fillRect(bx,by,92,20+ss.length*rw);g.fillStyle='#0b2a4a';g.font='bold 11px system-ui';g.fillText('Arrived',bx+6,by+13);
+ ss.forEach((s,r)=>{for(let k=0;k<landed[s];k++){g.fillStyle=COL[s];g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();g.arc(bx+9+(k%10)*8.5,by+24+r*rw+Math.floor(k/10)*8,3.2,0,7);g.fill();g.stroke()}});
  const d=new Date(Date.UTC(2009,8,20)+ct*36e5);$('clk').textContent='Time: '+d.toUTCString().slice(0,22)+' UTC'+(ct>TMAX?' (past end of wind data)':'')}
-function frame(ts){if(playing&&last)ct+=(ts-last)/1000*4;last=ts;if(ct>TMAX+24)ct=DEP*24;draw();requestAnimationFrame(frame)}
-function ui(){const D=DESTS[+$('dest').value];GNAME=D[0];GLAT=D[1];GLON=D[2];$('dnm').textContent=GNAME;$('dkm').textContent=Math.round(dist(SLAT,SLON,GLAT,GLON)/1e3).toLocaleString();AS=+$('as').value;LV=+$('lv').value;DEP=+$('dp').value;FUEL=+$('fu').value;WS=$('ws').value/100;N=+$('n').value;
+function frame(ts){if(playing&&last)ct+=(ts-last)/1000*4;last=ts;if(ct>TMAX+24)ct=DEP*24;draw();table();requestAnimationFrame(frame)}
+function ui(){const D=DESTS[+$('dest').value];GNAME=D[0];GLAT=D[1];GLON=D[2];$('dnm').textContent=GNAME;$('dkm').textContent=Math.round(dist(SLAT,SLON,GLAT,GLON)/1e3).toLocaleString();AS=+$('as').value;ARR=$('ar').value*1e3;$('arv').textContent=$('ar').value;LV=+$('lv').value;DEP=+$('dp').value;FUEL=+$('fu').value;WS=$('ws').value/100;N=+$('n').value;
  $('asv').textContent=AS;$('fuv').textContent=FUEL;$('wsv').textContent=$('ws').value;$('nv').textContent=N;
  $('dpv').textContent=new Date(Date.UTC(2009,8,20)+DEP*864e5).toUTCString().slice(5,22)+' UTC';run()}
-['dest','as','lv','dp','fu','ws','n'].forEach(i=>$(i).oninput=ui);$('strat').onchange=()=>{};
+['dest','ar','as','lv','dp','fu','ws','n'].forEach(i=>$(i).oninput=ui);$('strat').onchange=()=>{};
 $('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'};$('rst').onclick=()=>{ct=DEP*24};
 Promise.all([fetch('data/winds.bin').then(r=>r.arrayBuffer()),fetch('data/land.json').then(r=>r.json())]).then(([b,l])=>{
  const n1=NT*NL*NY*NX;U=new Int16Array(b,0,n1);V=new Int16Array(b,n1*2,n1);SP=new Int16Array(b,n1*4,NT*NY*NX);LAND=l;
