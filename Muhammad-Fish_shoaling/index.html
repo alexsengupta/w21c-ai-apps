@@ -1,1 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fish shoaling</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Sora:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm field-station explainer, curious and exact
+   IDEA: an observation tank with its instrument panel bolted on beside it
+   PICTURE: the live shoal in deep teal water, filling most of the first screen
+   COLOUR and TYPE: deep sea teal ground, silver fish, coral predator, amber alarm; Sora titles, Inter text
+   LAYOUT: modest title, tank + control panel, readout strip, then two instrument charts and the rules */
+:root{color-scheme:light dark;--bg:light-dark(#fbfdfd,#051318);--ink:light-dark(#0b2a33,#dbeeee);--sub:light-dark(#4a6872,#93b3b8);--line:light-dark(#d4e3e3,#18363f);--teal:light-dark(#11777e,#5fd4d0);--alarm:light-dark(#b07800,#ffc93c);--tank:light-dark(#073846,#03161c);--panel:light-dark(#0b4553,#082a33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}
+.wrap{max-width:1320px;margin:0 auto}
+.tank{background:var(--tank);color:#dff3f3;padding-top:clamp(18px,3vw,34px)}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 24px;margin-bottom:14px}
+h1{font-size:clamp(30px,4vw,44px)}
+.head p{margin:0;color:#a3cdd0;max-width:68ch}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:16px}
+.fig{position:relative;height:clamp(420px,70vh,760px);border-radius:14px;overflow:hidden;background:#0a4250;cursor:crosshair;touch-action:none}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{position:absolute;left:12px;bottom:10px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:#d4ecec;pointer-events:none;text-shadow:0 1px 2px #000a}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.hint{position:absolute;right:12px;top:10px;font-size:13px;color:#d4ecec;opacity:.85;pointer-events:none;text-shadow:0 1px 2px #000a}
+.sst{position:absolute;left:12px;top:10px;width:min(260px,60%);padding:8px 10px;border-radius:10px;background:rgba(3,22,28,.72);font-size:13px;color:#e3f4f4}
+.sst .bar{position:relative;height:12px;margin:6px 0 3px}.sst #sstBar{position:absolute;inset:0;border-radius:3px}
+.sst #sstBand{position:absolute;top:-3px;bottom:-3px;border:1.5px solid #fff;border-radius:4px}
+.sst .tk{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;color:#b9d6d8}
+.sst small{display:block;min-height:1.2em;font-size:13px;color:#fff}
+.panel{background:var(--panel);border-radius:14px;padding:12px 16px 16px;max-height:clamp(420px,70vh,760px);overflow:auto}
+fieldset{border:0;margin:0;padding:0}
+legend{font:600 13px Sora,sans-serif;color:#7fdcd6;padding:12px 0 2px}
+.rg{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+output{font-variant-numeric:tabular-nums;color:#fff;white-space:nowrap}
+input[type=range]{width:100%;accent-color:#5fd4d0;height:28px;margin:0 0 2px}
+select{width:100%;font:inherit;font-size:16px;min-height:42px;border-radius:8px;background:#06303b;color:#e9f7f7;border:1px solid #23606e;padding:4px 8px;margin:2px 0 6px}
+.sl{font-size:14px;display:block}
+.ck{display:flex;gap:10px;align-items:center;min-height:38px;font-size:14px;cursor:pointer}
+.ck input{width:20px;height:20px;accent-color:#5fd4d0;margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 14px Inter,sans-serif;min-height:42px;padding:0 16px;border-radius:999px;border:1px solid #2a6b78;background:#0f4b5a;color:#eafafa;cursor:pointer}
+button:hover{border-color:#5fd4d0}
+button.pri{background:#5fd4d0;color:#04262e;border-color:#5fd4d0}
+.pre button{min-height:36px;padding:0 12px;font-size:13px}
+:focus-visible{outline:2px solid #ffc93c;outline-offset:2px}
+.stats{display:flex;flex-wrap:wrap;gap:10px 34px;padding:18px 2px 0}
+.tank.band{padding-bottom:clamp(22px,3vw,34px)}
+.st b{display:block;font:600 26px Sora,sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+.st span{font-size:13px;color:#a3cdd0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px)}
+h2{font-size:clamp(22px,2.4vw,28px)}
+.card p{color:var(--sub);margin:8px 0 0;max-width:62ch}
+.chart{position:relative;height:250px;margin:14px 0 10px}
+.chart canvas{position:absolute;inset:0;width:100%;height:100%}
+.readout{font-size:15px;min-height:3.2em;margin:0 0 12px}
+.alt{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.intro{color:var(--sub);max-width:72ch;margin:8px 0 18px}
+table.cmp{width:100%;border-collapse:collapse;font-size:15px}
+.cmp th{text-align:left;font:600 14px Sora,sans-serif;padding:10px 12px;border-bottom:2px solid var(--ink)}
+.cmp td{padding:12px;border-bottom:1px solid var(--line);vertical-align:top}
+.cmp td:first-child{font-weight:600;white-space:nowrap}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:32px}
+.cols h3{font-size:19px;margin-bottom:8px}.cols ul,.cols ol{margin:0;padding-left:1.2em}.cols li{margin-bottom:6px}
+.ext{font:600 11px Inter,sans-serif;color:#ffc93c;border:1px solid #ffc93c88;border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:1px;letter-spacing:.02em}
+.try{margin:28px 0 0;padding-left:1.2em;max-width:80ch}.try li{margin-bottom:6px}
+.note{font-size:13px;color:var(--sub);margin-top:20px}
+#probe{position:absolute;width:0;height:0;overflow:hidden}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}.panel{max-height:none}.fig{height:clamp(340px,62vh,560px)}}
+@media(max-width:760px){.cols td:first-child{white-space:normal}.two,.cols{grid-template-columns:minmax(0,1fr)}.hint{display:none}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;font-weight:600;color:var(--sub)}.stack td:first-child{padding-inline-start:0;font-size:16px}.stack td:first-child::before{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="tank band">
+ <div class="wrap">
+  <div class="head">
+   <h1>Fish shoaling</h1>
+   <p>Every fish follows three local rules and sees only its neighbours. Nobody leads, yet the shoal swirls, mills, splits and re‑forms. Rules follow Couzin et al. (2002) or Reynolds (1987).</p>
+  </div>
+  <div class="stage">
+   <div class="fig" id="fig"><canvas id="sea" aria-label="Live shoal simulation"></canvas>
+    <div class="hint">Click the water to move the nearest shark there</div>
+    <div class="sst" id="sst" hidden><span>Sea surface temperature</span><div class="bar"><div id="sstBar"></div><i id="sstBand"></i></div><div class="tk"><span>9</span><span>13</span><span>17</span><span>21</span><span>25 °C</span></div><small id="sstHere"></small></div>
+    <div class="legend"><span><i style="background:#cdeef0"></i>Fish</span><span><i style="background:#ffc93c"></i>Alarmed fish</span><span><i style="background:#ff6b4a"></i>Shark</span><span><i style="background:#0b0f12;border:1.5px solid #fff"></i>Orca</span><span id="lgZ"><i style="background:none;border:1.5px solid #fff"></i>One fish's zones</span><span id="lgT" hidden><i style="background:none;border:1.5px dashed #fff"></i>Edge of comfortable water</span></div>
+   </div>
+   <aside class="panel" id="panel">
+    <div class="btns"><button class="pri" id="play">Pause</button><button id="reset">Reset</button></div>
+    <fieldset class="pre"><legend>Presets</legend><div class="btns" id="presets"></div></fieldset>
+    <div id="ctl"></div>
+   </aside>
+  </div>
+  <div class="stats" id="stats"></div>
+ </div>
+</header>
 
+<section class="band">
+ <div class="wrap two">
+  <div class="card">
+   <h2>Which collective state is the shoal in?</h2>
+   <p>Couzin et al. measure polarisation p (1 = all fish heading the same way) and rotation m (1 = all circling the group centre). Swarm: both low. Torus: low p, high m. Parallel group: high p, low m. Both are measured on the largest group.</p>
+   <div class="chart"><canvas id="hist"></canvas></div>
+  </div>
+  <div class="card">
+   <h2>How fast does a warning spread?<span class="ext">Extension</span></h2>
+   <p>A fish that spots a shark or orca bolts, and any fish that sees an alarmed neighbour bolts after the reaction delay. Each line is one warning wave.</p>
+   <div class="chart"><canvas id="wave"></canvas></div>
+   <p class="readout" id="wr"></p>
+   <button class="alt" id="test">Send a test warning</button>
+  </div>
+  <div class="card">
+   <h2>Population over time<span class="ext">Extension</span></h2>
+   <p>Fish breed slowly and level off near the carrying capacity. Sharks and orcas breed faster, but only when they have eaten recently, and starve if they go hungry for too long.</p>
+   <div class="chart"><canvas id="popc"></canvas></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap">
+  <h2>The rules, as each paper defines them</h2>
+  <p class="intro">Both papers use the same three tendencies but combine them differently. Pick the rule set at the top of the control panel; the sliders change to that paper's parameters.</p>
+  <table class="cmp stack">
+   <thead><tr><th>Rule</th><th>Couzin et al. 2002 (default)</th><th>Reynolds 1987</th></tr></thead>
+   <tbody>
+    <tr><td>Keep away</td><td>If any fish is inside the zone of repulsion (radius r<sub>r</sub>), turn directly away from them and ignore everything else. This rule always wins.</td><td>Collision avoidance: steer away from nearby flockmates, with influence falling off with the inverse square of distance. First priority.</td></tr>
+    <tr><td>Line up</td><td>Otherwise, align with the headings of fish in the zone of orientation (r<sub>r</sub> to r<sub>o</sub>).</td><td>Velocity matching: match the heading and speed of nearby flockmates. Second priority.</td></tr>
+    <tr><td>Come together</td><td>Move towards fish in the zone of attraction (r<sub>o</sub> to r<sub>a</sub>). If both zones hold fish, the two directions are averaged.</td><td>Flock centering: steer towards the centre of nearby flockmates, inverse‑square weighted. Third priority.</td></tr>
+    <tr><td>Combining</td><td>One desired direction, rotated by random error (s.d. σ). The fish turns towards it by at most θ per time step and swims at constant speed s.</td><td>Each urge is a request of at most unit size times its strength (0 to 1). Requests fill a fixed acceleration budget in priority order; once it is used up, lower urges are ignored. Speed is capped.</td></tr>
+    <tr><td>What a fish sees</td><td>Fish within r<sub>a</sub>, except in a blind cone of 360° − α behind it. Repulsion works in all directions.</td><td>Flockmates within the neighbourhood radius, in all directions.</td></tr>
+    <tr><td>Time step</td><td>τ = 0.1 s, the response latency of fish.</td><td>Not fixed by the paper; this app uses the same 0.1 s.</td></tr>
+   </tbody>
+  </table>
+  <div class="cols">
+   <div>
+    <h3>Things to try</h3>
+    <ol>
+     <li>Step through the Couzin presets Swarm, Torus, Dynamic parallel and Highly parallel, and watch p and m jump between states rather than change gradually (their Fig. 3).</li>
+     <li>Collective memory: from Torus, raise Δr<sub>o</sub> slowly (lowering Δr<sub>a</sub> by the same amount keeps r<sub>a</sub> fixed) until the shoal goes parallel (in 2‑D this can take Δr<sub>o</sub> near 10), then lower it again. It tends to stay parallel at values where it used to mill (their Fig. 4).</li>
+     <li>Narrow the field of perception α towards 230°. The paper reports that groups then fragment across most settings.</li>
+     <li>Compare the Loners preset with Dynamic parallel while sharks hunt, and watch hunt success and catches per minute.</li>
+     <li>Leave breeding on with a couple of sharks and an orca and watch the population chart: shark numbers rise after fish numbers, then fall as food runs short.</li>
+     <li>Add an orca. Sharks that see it stop hunting and flee, so fish catches per minute drop even though the orca never touches a fish: a top predator protecting the shoal indirectly.</li>
+     <li>In Reynolds mode, set velocity matching to 0: the boids still cluster but lose their shared heading.</li>
+    </ol>
+   </div>
+   <div>
+    <h3>Where this app goes beyond the papers</h3>
+    <ul>
+     <li>Both papers model 3‑D space; this app is 2‑D, which shifts where states change. Tested here with r<sub>a</sub> = 14 and Fig. 3's other settings: swarm at Δr<sub>o</sub> = 0, torus at about 1, and above about 1.5 the shoal settles into either a torus or a parallel group depending on how it starts, until it is reliably parallel near 12. A smaller attraction zone favours the parallel group, so the presets use the combinations that reliably give each state.</li>
+     <li>The water wraps at the edges. 1 unit = 1 body length (BL).</li>
+     <li>Couzin: orientation and attraction directions are each made unit length before averaging, and a fish counts its own heading among its orientation neighbours.</li>
+     <li>Reynolds: velocity matching uses a plain average; the paper doesn't give a weighting for it.</li>
+     <li>Breeding and starvation, sharks, orcas, alarm and the warning wave, the confusion effect, faster fleeing (1.6× speed, 1.5× turning), currents and temperature are extensions, in neither paper. Orcas hunt the nearest shark within their sight (and fish, if allowed), succeed on 70% of strikes and rest after a kill; sharks flee any orca within their own sight at 1.3× speed. Breeding: each fish breeds at its rate times (1 − fish/carrying capacity); a shark or orca breeds at its rate only while well fed, and starves after the starvation time without food (orcas last 1.5× longer). Shark catch chance per strike is 90%; the confusion effect divides it by 1 + 0.2 × (fish within 4 BL − 1).</li>
+    </ul>
+   </div>
+  </div>
+  <p class="note">Couzin, I. D., Krause, J., James, R., Ruxton, G. D. &amp; Franks, N. R. (2002). Collective memory and spatial sorting in animal groups. J. Theor. Biol. 218, 1–11. Reynolds, C. W. (1987). Flocks, herds, and schools: a distributed behavioral model. Computer Graphics 21(4), 25–34.</p>
+ </div>
+</section>
+<span id="probe"></span>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const TAU=0.1,D2R=Math.PI/180;
+const cv=$('sea'),ctx=cv.getContext('2d'),fig=$('fig'),probe=$('probe');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const P={model:'couzin',n:100,play:3,zones:true,rr:1,dro:4,dra:3,fov:270,spd:3,turn:40,err:0.05,rad:8,sepW:1,aliW:0.5,cohW:0.4,vmax:5,vmin:0,acc:0.3,
+ np:1,no:0,ospd:1.8,oturn:45,ovis:25,oeat:false,strat:'nearest',pspd:1.3,pturn:60,pvis:12,spot:8,conf:true,pop:'breed',K:200,bf:0.3,bs:0.6,bo:0.9,starve:150,tshow:'both',cur:'none',curS:0.4,temp:false,pref:18,tempS:1,lat:0.1};
+const PRE={couzin:{'Swarm':{dro:0,dra:13},'Torus':{dro:1,dra:12},'Dynamic parallel':{dro:4,dra:3},'Highly parallel':{dro:12,dra:1},'Loners':{dro:0,dra:0}},
+ reynolds:{'Flock':{sepW:1,aliW:0.5,cohW:0.4},'No velocity matching':{sepW:1,aliW:0,cohW:0.5},'Loners':{sepW:1,aliW:0,cohW:0}}};
+const SPEC=[
+ ['Model',0,[{k:'model',l:'Rule set',t:'s',o:[['couzin','Couzin et al. 2002 (zones)'],['reynolds','Reynolds 1987 (boids)']]},{k:'n',l:'Number of fish',min:10,max:300,st:10,u:''},{k:'play',l:'Playback speed',min:1,max:10,st:1,u:'×'},{k:'zones',l:'Show one fish’s zones',t:'c'}]],
+ ['Zones (Couzin)','couzin',[{k:'rr',l:'Repulsion radius rᵣ (sets density)',min:0.5,max:3,st:0.1,u:' BL'},{k:'dro',l:'Orientation width Δrₒ (line up)',min:0,max:15,st:0.5,u:' BL'},{k:'dra',l:'Attraction width Δrₐ (come together)',min:0,max:15,st:0.5,u:' BL'},{k:'fov',l:'Field of perception α',min:200,max:360,st:10,u:'°'}]],
+ ['Movement (Couzin)','couzin',[{k:'spd',l:'Speed s',min:1,max:5,st:0.5,u:' BL/s'},{k:'turn',l:'Turning rate θ',min:10,max:100,st:5,u:'°/s'},{k:'err',l:'Error σ (s.d.)',min:0,max:0.2,st:0.01,u:' rad'}]],
+ ['Urges (Reynolds)','reynolds',[{k:'rad',l:'Neighbourhood radius',min:2,max:20,st:0.5,u:' BL'},{k:'sepW',l:'Collision avoidance (keep away)',min:0,max:1,st:0.05,u:''},{k:'aliW',l:'Velocity matching (line up)',min:0,max:1,st:0.05,u:''},{k:'cohW',l:'Flock centering (come together)',min:0,max:1,st:0.05,u:''}]],
+ ['Flight (Reynolds)','reynolds',[{k:'vmax',l:'Maximum speed',min:1,max:12,st:0.5,u:' BL/s'},{k:'vmin',l:'Minimum speed',min:0,max:5,st:0.5,u:' BL/s'},{k:'acc',l:'Maximum acceleration',min:0.05,max:1,st:0.05,u:'× max speed / step'}]],
+ ['Sharks · extension',0,[{k:'np',l:'Number of sharks',min:0,max:6,st:1,u:''},{k:'strat',l:'Hunting strategy',t:'s',o:[['nearest','Chase the nearest fish'],['straggler','Pick off stragglers'],['centre','Charge into the shoal'],['ambush','Lie in wait, then lunge']]},{k:'pspd',l:'Shark speed',min:0.6,max:2.5,st:0.1,u:'× fish'},{k:'pturn',l:'Shark turning rate',min:20,max:200,st:5,u:'°/s'},{k:'pvis',l:'Shark sight',min:4,max:30,st:1,u:' BL'},{k:'spot',l:'Fish spot a shark or orca within',min:2,max:20,st:1,u:' BL'},{k:'conf',l:'Confusion effect',t:'c'}]],
+ ['Population · extension',0,[{k:'pop',l:'Population',t:'s',o:[['breed','Breeding and starvation'],['fixed','Fixed numbers (eaten animals replaced)']]},{k:'K',l:'Fish carrying capacity',min:20,max:300,st:10,u:''},{k:'bf',l:'Fish breeding rate',min:0,max:2,st:0.05,u:' /min'},{k:'bs',l:'Shark breeding rate (when fed)',min:0,max:2,st:0.05,u:' /min'},{k:'bo',l:'Orca breeding rate (when fed)',min:0,max:2,st:0.05,u:' /min'},{k:'starve',l:'Starvation time',min:20,max:300,st:5,u:' s'}]],
+ ['Orcas · extension',0,[{k:'no',l:'Number of orcas',min:0,max:3,st:1,u:''},{k:'ospd',l:'Orca speed',min:0.8,max:3,st:0.1,u:'× fish'},{k:'oturn',l:'Orca turning rate',min:20,max:150,st:5,u:'°/s'},{k:'ovis',l:'Orca sight',min:6,max:40,st:1,u:' BL'},{k:'oeat',l:'Orcas also eat fish',t:'c'}]],
+ ['Water · extension',0,[{k:'cur',l:'Current',t:'s',o:[['none','Still water'],['stream','Steady current'],['eddies','Swirling eddies']]},{k:'curS',l:'Current strength',min:0,max:1.2,st:0.05,u:'× fish'},{k:'tshow',l:'Show water temperature',t:'s',o:[['both','Colour map and °C labels'],['colour','Colour map'],['numbers','°C labels only'],['off','Off']]},{k:'temp',l:'Fish seek preferred temperature',t:'c'},{k:'pref',l:'Preferred temperature',min:10,max:24,st:0.5,u:' °C'},{k:'tempS',l:'Pull towards comfort',min:0,max:3,st:0.1,u:'×'}]],
+ ['Warning · extension',0,[{k:'lat',l:'Reaction delay',min:0.1,max:0.6,st:0.1,u:' s'}]]];
+const ALL=SPEC.flatMap(g=>g[2]);
+const fmt=(k,v)=>{const s=ALL.find(c=>c.k===k),d=s.st>=1?0:s.st>=0.1?1:2;return (+v).toFixed(d)+s.u};
+const ctl=c=>c.t==='c'?`<label class="ck"><input type="checkbox" id="c-${c.k}"> ${c.l}</label>`:c.t==='s'?`<label class="sl" for="c-${c.k}">${c.l}</label><select id="c-${c.k}">${c.o.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`:`<label class="rg" for="c-${c.k}"><span>${c.l}</span><output id="o-${c.k}"></output></label><input type="range" id="c-${c.k}" min="${c.min}" max="${c.max}" step="${c.st}">`;
+$('ctl').innerHTML=SPEC.map(g=>`<fieldset${g[1]?` data-m="${g[1]}"`:''}><legend>${g[0]}</legend>${g[2].map(ctl).join('')}</fieldset>`).join('');
+document.querySelector('#ctl fieldset').after(document.querySelector('fieldset.pre'));
+let focal=null;
+function sync(){for(const k in P){const e=$('c-'+k);if(!e)continue;if(e.type==='checkbox')e.checked=P[k];else e.value=P[k];const o=$('o-'+k);if(o)o.textContent=fmt(k,P[k])}
+ for(const f of document.querySelectorAll('fieldset[data-m]'))f.hidden=f.dataset.m!==P.model;
+ $('presets').innerHTML=Object.keys(PRE[P.model]).map(n=>`<button data-p="${n}">${n}</button>`).join('');
+ $('lgT').hidden=!P.temp;$('sst').hidden=P.tshow==='off';$('lgZ').hidden=!P.zones;const m=$('sstBand');m.style.left=((P.pref-2-9)/16*100)+'%';m.style.width=(4/16*100)+'%'}
+
+let W=600,H=400,BL=8,dpr=1,t=0,run=!reduce,bgGrad=null,alpha=0;
+let fish=[],preds=[],orcas=[],eatenP=0,oFish=0,starvedS=0,starvedO=0,popH=[],lastPop=0,caught=0,tries=0,catchT=[],flash=[],hist=[],waves=[],wave=null,nAlNow=0,lastH=0;
+let G={p:0,m:0,groups:0,lone:0,big:0,comf:0,live:0,dens:0};
+const rnd=Math.random;
+const gauss=()=>{let u=0;while(!u)u=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(6.283185*rnd())};
+const wd=(d,L)=>d>L/2?d-L:d<-L/2?d+L:d;
+const nrm=(x,y)=>{const m=Math.hypot(x,y);return m>1e-9?[x/m,y/m]:null};
+const trunc=(x,y,s)=>{const m=Math.hypot(x,y);return m>1?[x/m*s,y/m*s]:[x*s,y*s]};
+const fishSpd=()=>(P.model==='couzin'?P.spd:P.vmax)*BL;
+const sense=()=>P.model==='couzin'?P.rr+P.dro+P.dra:P.rad;
+function place(f,x,y,a){const s=fishSpd();Object.assign(f,{x,y,px:x,py:y,a,pa:a,vx:Math.cos(a)*s,vy:Math.sin(a)*s,hx:Math.cos(a),hy:Math.sin(a),dead:false,alarm:-1,seen:-99,refr:0,wt:-1})}
+function mkFish(){const f={re:0,wd:0,T:0},r0=Math.max(3,Math.sqrt(P.n)*1.1)*BL,q=Math.sqrt(rnd())*r0,an=rnd()*6.283;place(f,(W/2+Math.cos(an)*q+W)%W,(H/2+Math.sin(an)*q+H)%H,rnd()*6.283);return f}
+const mkPred=()=>{const a=rnd()*6.283,e=3,x=(W/2+Math.cos(a)*W*0.4+W)%W,y=(H/2+Math.sin(a)*H*0.4+H)%H;return{e,x,y,px:x,py:y,a:rnd()*6.283,pa:0,rest:3,lunge:0,tgt:null,stick:0,cool:0,hid:false}};
+function reset(){fish=[];for(let i=0;i<P.n;i++)fish.push(mkFish());caught=tries=0;catchT=[];flash=[];hist=[];waves=[];wave=null;t=0;lastH=0;preds=[];orcas=[];eatenP=oFish=starvedS=starvedO=0;popH=[];lastPop=0;adjustPred();adjustOrca()}
+function adjustOrca(){while(orcas.length<P.no){const o=mkPred();o.rest=4;orcas.push(o)}orcas.length=P.no}
+function respawnPred(p){let bx=0,by=0,bs=-1;for(let k=0;k<12;k++){const x=rnd()*W,y=rnd()*H,s=Math.min(1e9,...orcas.map(o=>Math.hypot(wd(x-o.x,W),wd(y-o.y,H))));if(s>bs){bs=s;bx=x;by=y}}Object.assign(p,{x:bx,y:by,px:bx,py:by,a:rnd()*6.283,pa:0,dead:false,rest:2,lunge:0,tgt:null,cool:0})}
+function adjustPred(){while(preds.length<P.np)preds.push(mkPred());preds.length=P.np}
+function adjust(){while(fish.length<P.n){const f=mkFish(),src=fish.find(g=>!g.dead);if(src)place(f,(src.x+gauss()*2*BL+W)%W,(src.y+gauss()*2*BL+H)%H,src.a);fish.push(f)}if(fish.length>P.n)fish.length=P.n}
+function respawn(f){const S=P.spot*BL,ok=fish.filter(g=>!g.dead&&preds.every(p=>Math.hypot(wd(g.x-p.x,W),wd(g.y-p.y,H))>S*1.5));
+ if(ok.length){const g=ok[Math.floor(rnd()*ok.length)],an=rnd()*6.283,q=(2+rnd()*2)*BL;place(f,(g.x+Math.cos(an)*q+W)%W,(g.y+Math.sin(an)*q+H)%H,g.a)}else place(f,rnd()*W,rnd()*H,rnd()*6.283)}
+
+const Tf=(u,v,s)=>{const p=s*0.02;return 17+5*Math.sin(6.283*(u+p))*Math.cos(6.283*v)+3*Math.cos(6.283*(2*v-p*0.7)+1.3*Math.sin(6.283*u))};
+function cur(x,y){const s=P.curS*fishSpd();if(P.cur==='stream')return[s*(0.55+0.45*Math.cos(6.283*y/H)),0.15*s*Math.sin(12.566*x/W)];
+ if(P.cur==='eddies'){const kx=12.566/W,ky=12.566/H,m=Math.max(kx,ky);return[s*Math.sin(kx*x)*Math.cos(ky*y)*ky/m,-s*Math.cos(kx*x)*Math.sin(ky*y)*kx/m]}return[0,0]}
+const SST=[[9,'#313695'],[11.5,'#4575b4'],[14,'#74add1'],[16.5,'#abd9e9'],[18.5,'#e0f3c8'],[20,'#fee090'],[21.5,'#fdae61'],[23,'#f46d43'],[25,'#a50026']];
+const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+function sstRGB(T){T=Math.max(9,Math.min(25,T));for(let i=1;i<SST.length;i++)if(T<=SST[i][0]){const a=SST[i-1],b=SST[i],f=(T-a[0])/(b[0]-a[0]),A=hx(a[1]),B=hx(b[1]);return A.map((v,k)=>v+(B[k]-v)*f)}return hx(SST[SST.length-1][1])}
+$('sstBar').style.background='linear-gradient(90deg,'+SST.map(s=>`${s[1]} ${((s[0]-9)/16*100).toFixed(1)}%`).join(',')+')';
+const GX=128,GY=80,tc=document.createElement('canvas');tc.width=GX;tc.height=GY;const tcx=tc.getContext('2d'),img=tcx.createImageData(GX,GY);let tUpd=-9;
+function updTemp(){tUpd=t;for(let j=0;j<GY;j++)for(let i=0;i<GX;i++){const T=Tf((i+0.5)/GX,(j+0.5)/GY,t),o=(j*GX+i)*4;let[r,g,b]=sstRGB(T);const k=P.temp?Math.max(0,1-Math.abs(Math.abs(T-P.pref)-2)/0.55)*0.6:0;r+=(255-r)*k;g+=(255-g)*k;b+=(255-b)*k;img.data[o]=r;img.data[o+1]=g;img.data[o+2]=b;img.data[o+3]=255}tcx.putImageData(img,0,0)}
+
+let head=new Int32Array(0),next=new Int32Array(0),par=new Int32Array(0),cnt=new Int32Array(0);
+function find(i){while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i}
+function alarm(f,direct){if(direct)f.seen=t;if(f.alarm>=0)return;
+ if(!wave&&nAlNow===0)wave={t0:t,ox:f.x,oy:f.y,pts:[],peak:0};
+ f.alarm=t;nAlNow++;if(wave){f.wt=t-wave.t0;f.wd=Math.hypot(wd(f.x-wave.ox,W),wd(f.y-wave.oy,H))}}
+// extension terms shared by both models: flee vector and temperature direction
+function extras(f,cosF){let fx=0,fy=0,seen=false;const S=P.spot*BL;
+ for(const pr of P.oeat?[...preds,...orcas]:preds){if(pr.dead)continue;const s=pr.hid?S*0.45:S,px=wd(pr.x-f.x,W),py=wd(pr.y-f.y,H),d2=px*px+py*py;if(d2>s*s)continue;const d=Math.sqrt(d2)+1e-6;
+  if((px*f.hx+py*f.hy)/d<cosF)continue;seen=true;const w=1+4*(1-d/s);fx-=px/d*w;fy-=py/d*w}
+ if(seen)alarm(f,true);
+ let tx=0,ty=0;if(P.temp){const u=f.x/W,v=f.y/H,e=0.004,T=Tf(u,v,t);f.T=T;const gx=(Tf(u+e,v,t)-Tf(u-e,v,t))/W,gy=(Tf(u,v+e,t)-Tf(u,v-e,t))/H,g=nrm(gx,gy);if(g){const want=Math.max(-1,Math.min(1,(P.pref-T)/3))*P.tempS;tx=g[0]*want;ty=g[1]*want}}
+ return[seen?fx:0,seen?fy:0,tx,ty]}
+
+function step(){
+ t+=TAU;if(P.pop==='breed'){fish=fish.filter(f=>!f.dead);preds=preds.filter(q=>!q.dead);orcas=orcas.filter(o=>!o.dead)}
+ const n=fish.length,cz=P.model==='couzin';
+ const rr=P.rr*BL,ro=(P.rr+P.dro)*BL,ra=(P.rr+P.dro+P.dra)*BL,R=(cz?Math.max(ra,rr):P.rad*BL),R2=R*R,dz=9*BL*BL;
+ const cosF=cz?Math.cos(P.fov/2*D2R):-2,lat=P.lat-1e-6;
+ const cols=Math.max(3,Math.floor(W/R)),rows=Math.max(3,Math.floor(H/R)),cw=W/cols,ch=H/rows;
+ if(head.length<cols*rows)head=new Int32Array(cols*rows);head.fill(-1,0,cols*rows);
+ if(next.length<n){next=new Int32Array(n);par=new Int32Array(n);cnt=new Int32Array(n)}
+ let nAl=0,live=0,dens=0;
+ for(let i=0;i<n;i++){const f=fish[i];par[i]=i;f.px=f.x;f.py=f.y;f.pa=f.a;
+  if(f.dead){if(P.pop==='fixed'&&t>=f.re)respawn(f);else continue}
+  live++;if(f.alarm>=0)nAl++;f.hx=Math.cos(f.a);f.hy=Math.sin(f.a);
+  const c=(Math.floor(f.x/cw)%cols)+(Math.floor(f.y/ch)%rows)*cols;next[i]=head[c];head[c]=i}
+ nAlNow=nAl;
+ const vref=fishSpd();
+ for(let i=0;i<n;i++){const f=fish[i];if(f.dead)continue;
+  let nb=0,nr=0,rx=0,ry=0,no=0,ox=0,oy=0,na=0,ax=0,ay=0,sx=0,sy=0,mvx=0,mvy=0,mn=0,cx=0,cy=0,cwt=0;
+  const ci=Math.floor(f.x/cw)%cols,cj=Math.floor(f.y/ch)%rows;
+  for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){
+   const c=((ci+di+cols)%cols)+((cj+dj+rows)%rows)*cols;
+   for(let j=head[c];j>=0;j=next[j]){if(j===i)continue;const g=fish[j];
+    const dx=wd(g.x-f.x,W),dy=wd(g.y-f.y,H),d2=dx*dx+dy*dy;if(d2>R2||d2<1e-9)continue;
+    const d=Math.sqrt(d2),ux=dx/d,uy=dy/d,seen=(ux*f.hx+uy*f.hy)>=cosF;
+    if(d2<dz){dens++;nb++}
+    if(seen){const a=find(i),b=find(j);if(a!==b)par[a]=b}
+    if(cz){if(d<rr){nr++;rx-=ux;ry-=uy}else if(seen){if(d<ro){no++;ox+=g.hx;oy+=g.hy}else{na++;ax+=ux;ay+=uy}}}
+    else{const w=1/Math.max(0.25,(d/BL)**2);sx-=ux*w;sy-=uy*w;mvx+=g.vx;mvy+=g.vy;mn++;cx+=dx*w;cy+=dy*w;cwt+=w}
+    if(seen&&f.alarm<0&&g.alarm>=0&&t-g.alarm>=lat&&t>=f.refr)alarm(f,false)}}
+  f.nb=nb;const al=f.alarm>=0,[fx,fy,tx,ty]=extras(f,cosF);
+  if(cz){
+   // Couzin et al. 2002: repulsion has absolute priority; else average of normalised orientation and attraction
+   let d=null;
+   if(nr)d=nrm(rx,ry);
+   else{const o=no?nrm(ox+f.hx,oy+f.hy):null,a=na?nrm(ax,ay):null;d=o&&a?nrm(o[0]+a[0],o[1]+a[1]):o||a}
+   if(!d)d=[f.hx,f.hy];
+   if(fx||fy)d=nrm(d[0]+2*fx,d[1]+2*fy)||d;
+   if(tx||ty)d=nrm(d[0]+tx,d[1]+ty)||d;
+   const ang=Math.atan2(d[1],d[0])+gauss()*P.err;
+   let df=ang-f.a;df=Math.atan2(Math.sin(df),Math.cos(df));const mx=P.turn*D2R*TAU*(al?1.5:1);
+   f.na=f.a+Math.max(-mx,Math.min(mx,df));f.ns=P.spd*BL*(al?1.6:1);
+  }else{
+   // Reynolds 1987: prioritised acceleration allocation
+   const vmax=P.vmax*BL*(al?1.6:1),reqs=[];
+   if(fx||fy)reqs.push(trunc(fx,fy,1));
+   if(mn){reqs.push(trunc(sx,sy,P.sepW));reqs.push(trunc((mvx/mn-f.vx)/vref,(mvy/mn-f.vy)/vref,P.aliW));reqs.push(trunc(cx/cwt/BL,cy/cwt/BL,P.cohW))}
+   if(tx||ty)reqs.push(trunc(tx,ty,1));
+   let qx=0,qy=0,used=0;for(const q of reqs){const m=Math.hypot(q[0],q[1]);if(!m)continue;if(used+m>=1){const k=(1-used)/m;qx+=q[0]*k;qy+=q[1]*k;break}qx+=q[0];qy+=q[1];used+=m}
+   const A=P.acc*vref;let vx=f.vx+qx*A,vy=f.vy+qy*A,sp=Math.hypot(vx,vy);
+   if(sp>vmax){vx*=vmax/sp;vy*=vmax/sp}else if(sp>1e-9&&sp<P.vmin*BL){vx*=P.vmin*BL/sp;vy*=P.vmin*BL/sp}
+   f.nvx=vx;f.nvy=vy}}
+ let comf=0;
+ for(let i=0;i<n;i++){const f=fish[i];if(f.dead)continue;
+  if(cz){f.a=f.na;f.vx=Math.cos(f.a)*f.ns;f.vy=Math.sin(f.a)*f.ns}else{f.vx=f.nvx;f.vy=f.nvy;if(Math.hypot(f.vx,f.vy)>1e-6)f.a=Math.atan2(f.vy,f.vx)}
+  const c=cur(f.x,f.y);f.x=((f.x+(f.vx+c[0])*TAU)%W+W)%W;f.y=((f.y+(f.vy+c[1])*TAU)%H+H)%H;
+  if(f.alarm>=0&&t-Math.max(f.alarm,f.seen)>2.5){f.alarm=-1;f.refr=t+3;f.wt=-1;nAlNow--}
+  if(P.temp&&Math.abs(f.T-P.pref)<2)comf++}
+ if(P.pop==='breed'){let ln=0;for(const f of fish)if(!f.dead)ln++;const pb=P.bf/60*TAU*Math.max(0,1-ln/P.K),born=[];
+  if(pb>0)for(let i=0;i<n;i++){const f=fish[i];if(!f.dead&&rnd()<pb){const c={re:0,wd:0,T:0},an=rnd()*6.283;place(c,(f.x+Math.cos(an)*BL+W)%W,(f.y+Math.sin(an)*BL+H)%H,f.a);born.push(c)}}fish.push(...born)}
+ // groups (equivalence classes by perception), p and m of the largest group
+ cnt.fill(0,0,n);let groups=0,lone=0,big=-1,bc=0;
+ for(let i=0;i<n;i++)if(!fish[i].dead)cnt[find(i)]++;
+ for(let i=0;i<n;i++){if(cnt[i]>=3)groups++;else if(cnt[i]===1)lone++;if(cnt[i]>bc){bc=cnt[i];big=i}}
+ let p=0,m=0;
+ if(bc>=2){const mem=[];for(let i=0;i<n;i++)if(!fish[i].dead&&find(i)===big)mem.push(fish[i]);
+  const r=mem[0],ux=mem.map(f=>wd(f.x-r.x,W)),uy=mem.map(f=>wd(f.y-r.y,H)),gx=ux.reduce((a,b)=>a+b,0)/bc,gy=uy.reduce((a,b)=>a+b,0)/bc;
+  let px=0,py=0,mz=0;mem.forEach((f,k)=>{px+=f.hx;py+=f.hy;const q=nrm(ux[k]-gx,uy[k]-gy);if(q)mz+=q[0]*f.hy-q[1]*f.hx});p=Math.hypot(px,py)/bc;m=Math.abs(mz)/bc}
+ G={p,m,groups,lone,big:bc,comf:live?comf/live:0,live,dens:live?dens/live:0};
+ if(wave){const e=t-wave.t0,fr=live?Math.max(0,nAlNow)/live:0;wave.pts.push([e,fr]);wave.peak=Math.max(wave.peak,fr);if(e>5)endWave()}
+ if(t-lastPop>=2-1e-9){lastPop=t;popH.push({f:fish.filter(f=>!f.dead).length,s:preds.filter(q=>!q.dead).length,o:orcas.length});if(popH.length>300)popH.shift()}
+ if(t-lastH>=0.5-1e-9){lastH=t;hist.push({p,m});if(hist.length>120)hist.shift()}
+}
+function endWave(){const w=wave;wave=null;const at=v=>{const q=w.pts.find(p=>p[1]>=v);return q?q[0]:null};
+ const sp=fish.filter(f=>!f.dead&&f.wt>0.05&&f.wt<1.2&&f.wd>BL).map(f=>f.wd/f.wt).sort((a,b)=>a-b);
+ waves.push({pts:w.pts,t50:at(0.5),t90:at(0.9),peak:w.peak,spd:sp.length>2?sp[Math.floor(sp.length*0.75)]/BL:null});if(waves.length>6)waves.shift()}
+
+function stepPred(p){const vp=P.pspd*fishSpd(),PR=P.pvis*BL;p.px=p.x;p.py=p.y;p.pa=p.a;
+ if(p.dead){if(P.pop==='fixed'&&t>=p.re)respawnPred(p);return}
+ if(P.pop==='breed'){p.e-=3*TAU/P.starve;if(p.e<=0){p.dead=true;starvedS++;return}
+  if(p.e>=3.5&&preds.length<12&&rnd()<P.bs/60*TAU){p.e-=1.5;const c=mkPred();Object.assign(c,{x:p.x,y:p.y,px:p.x,py:p.y,a:p.a+gauss(),pa:p.a,e:2,rest:1});preds.push(c)}}
+ let ox=0,oy=0,th=false;for(const o of orcas){const dx=wd(o.x-p.x,W),dy=wd(o.y-p.y,H),d=Math.hypot(dx,dy)+1e-6;if(d<PR){th=true;ox-=dx/d;oy-=dy/d}}p.flee=th;
+ p.cool-=TAU;let sp=vp*0.55,tx=null,ty=null,best=null,bd=1e9,cx=0,cy=0,nv=0,crowd=0;const vis=[];
+ for(const f of fish){if(f.dead)continue;const dx=wd(f.x-p.x,W),dy=wd(f.y-p.y,H),d=Math.hypot(dx,dy);if(d>PR)continue;
+  const q=[f,dx,dy,d,f.nb||0];vis.push(q);cx+=dx;cy+=dy;nv++;if(d<bd){bd=d;best=q}if(d<4*BL)crowd++}
+ p.hid=false;
+ if(th){sp=vp*1.3;tx=ox;ty=oy;p.lunge=0}
+ else if(p.rest>0){p.rest-=TAU;sp=vp*0.25}
+ else if(nv){let tg=best;sp=vp;
+  if(P.strat==='straggler'){let cand=null,sc=1e9;for(const q of vis){const s=q[4]*3+q[3]/BL;if(s<sc){sc=s;cand=q}}
+   const keep=p.tgt&&t<p.stick&&vis.find(q=>q[0]===p.tgt);if(keep)cand=keep;else if(cand){p.tgt=cand[0];p.stick=t+1.2}tg=cand}
+  else if(P.strat==='centre'){if(bd>2.5*BL)tg=[null,cx/nv,cy/nv,0]}
+  else if(P.strat==='ambush'){if(p.lunge>0){p.lunge-=TAU;sp=vp*1.5;if(p.lunge<=0)p.rest=1.8}else if(bd<6*BL){p.lunge=1.1;sp=vp*1.5}else{sp=0.05*vp;tg=null;p.hid=true}}
+  if(tg){tx=tg[1];ty=tg[2]}
+  if(best&&bd<1.2*BL&&p.cool<=0){tries++;const pc=P.conf?0.9/(1+0.2*(crowd-1)):0.9;
+   if(rnd()<pc){const f=best[0];f.dead=true;f.re=t+4;if(f.alarm>=0)nAlNow--;f.alarm=-1;caught++;catchT.push(t);p.e=Math.min(6,p.e+2);flash.push({x:f.x,y:f.y,t});p.rest=2;p.lunge=0}else p.cool=0.6}}
+ else if(P.strat==='ambush'){sp=0.05*vp;p.hid=true}
+ const mx=P.pturn*D2R*TAU;
+ if(tx!==null){let df=Math.atan2(ty,tx)-p.a;df=Math.atan2(Math.sin(df),Math.cos(df));p.a+=Math.max(-mx,Math.min(mx,df))}else p.a+=gauss()*0.15;
+ const c=cur(p.x,p.y);p.x=((p.x+(Math.cos(p.a)*sp+c[0]*0.5)*TAU)%W+W)%W;p.y=((p.y+(Math.sin(p.a)*sp+c[1]*0.5)*TAU)%H+H)%H}
+
+function stepOrca(o){const vo=P.ospd*fishSpd(),OR=P.ovis*BL;o.px=o.x;o.py=o.y;o.pa=o.a;o.cool-=TAU;
+ if(P.pop==='breed'){o.e-=2*TAU/P.starve;if(o.e<=0){o.dead=true;starvedO++;return}
+  if(o.e>=3&&orcas.length<6&&rnd()<P.bo/60*TAU){o.e-=1.5;const c=mkPred();Object.assign(c,{x:o.x,y:o.y,px:o.x,py:o.y,a:o.a+gauss(),pa:o.a,e:2,rest:2});orcas.push(c)}}let sp=vo*0.5,tg=null,bd=1e9;
+ if(o.rest>0){o.rest-=TAU;sp=vo*0.3}
+ else{for(const p of preds){if(p.dead)continue;const dx=wd(p.x-o.x,W),dy=wd(p.y-o.y,H),d=Math.hypot(dx,dy);if(d<OR&&d<bd){bd=d;tg=[p,dx,dy,1]}}
+  if(!tg&&P.oeat)for(const f of fish){if(f.dead)continue;const dx=wd(f.x-o.x,W),dy=wd(f.y-o.y,H),d=Math.hypot(dx,dy);if(d<OR&&d<bd){bd=d;tg=[f,dx,dy,0]}}
+  if(tg){sp=vo;if(bd<(tg[3]?3:2)*BL&&o.cool<=0){if(rnd()<0.7){const v=tg[0];v.dead=true;if(tg[3]){v.re=t+8;eatenP++;o.e=Math.min(6,o.e+2)}else{v.re=t+4;if(v.alarm>=0)nAlNow--;v.alarm=-1;oFish++;o.e=Math.min(6,o.e+0.5)}flash.push({x:v.x,y:v.y,t});o.rest=tg[3]?4:1.5}else o.cool=1}}}
+ const mx=P.oturn*D2R*TAU;
+ if(tg){let df=Math.atan2(tg[2],tg[1])-o.a;df=Math.atan2(Math.sin(df),Math.cos(df));o.a+=Math.max(-mx,Math.min(mx,df))}else o.a+=gauss()*0.1;
+ const c=cur(o.x,o.y);o.x=((o.x+(Math.cos(o.a)*sp+c[0]*0.3)*TAU)%W+W)%W;o.y=((o.y+(Math.sin(o.a)*sp+c[1]*0.3)*TAU)%H+H)%H}
+const SH=[[0.5,0],[0.1,-0.16],[-0.29,-0.04],[-0.5,-0.19],[-0.42,0],[-0.5,0.19],[-0.29,0.04],[0.1,0.16]];
+function addFish(x,y,a,s){const c=Math.cos(a)*s,n=Math.sin(a)*s;for(let k=0;k<SH.length;k++){const u=SH[k][0],v=SH[k][1],X=x+u*c-v*n,Y=y+u*n+v*c;k?ctx.lineTo(X,Y):ctx.moveTo(X,Y)}ctx.closePath()}
+const ip=o=>{const x=((o.px+wd(o.x-o.px,W)*alpha)%W+W)%W,y=((o.py+wd(o.y-o.py,H)*alpha)%H+H)%H,da=Math.atan2(Math.sin(o.a-o.pa),Math.cos(o.a-o.pa));return[x,y,o.pa+da*alpha]};
+function zones(){if(!focal||focal.dead||!(focal.nb>0)){let b=null;for(const g of fish)if(!g.dead&&(!b||(g.nb||0)>(b.nb||0)))b=g;focal=b}const f=focal;if(!f)return;const[x,y,a]=ip(f),cz=P.model==='couzin';
+ ctx.save();ctx.lineWidth=1.2;
+ const ring=(r,col,dash,lab,dn)=>{if(r<=0)return;ctx.setLineDash(dash);ctx.strokeStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,6.283);ctx.stroke();ctx.setLineDash([]);if(lab&&r>3*BL){ctx.fillStyle=col;ctx.textBaseline=dn?'top':'bottom';const lf=x+r*0.71+90>W;ctx.textAlign=lf?'right':'left';ctx.fillText(lab,x+(lf?-1:1)*(r*0.71+4),y+(dn?1:-1)*(r*0.71+4));ctx.textAlign='left'}};
+ ctx.font='12px Inter,sans-serif';
+ if(cz){const rr=P.rr*BL,ro=(P.rr+P.dro)*BL,ra=ro+P.dra*BL,h=(360-P.fov)/2*D2R;
+  if(h>0){ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.moveTo(x,y);ctx.arc(x,y,ra,a+Math.PI-h,a+Math.PI+h);ctx.closePath();ctx.fill()}
+  ring(ra,'rgba(255,255,255,.55)',[5,5],'attraction');ring(ro,'rgba(127,220,214,.9)',[],P.dro>=2?'orientation':'',true);ring(rr,'rgba(255,140,110,.95)',[],'')}
+ else ring(P.rad*BL,'rgba(255,255,255,.55)',[5,5],'neighbourhood');
+ ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();addFish(x,y,a,BL*1.5);ctx.stroke();ctx.restore()}
+function tempLabels(){const sx=Math.max(90,W/8),sy=Math.max(80,H/6);ctx.font='600 11px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ for(let y=sy/2;y<H;y+=sy)for(let x=sx/2;x<W;x+=sx){const T=Tf(x/W,y/H,t),c=sstRGB(T),lb=T.toFixed(0)+'°';ctx.fillStyle=`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;ctx.beginPath();ctx.arc(x,y-9,4,0,6.283);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=1;ctx.stroke();
+  ctx.lineWidth=3;ctx.strokeStyle='rgba(3,22,28,.75)';ctx.strokeText(lb,x,y+4);ctx.fillStyle='#fff';ctx.fillText(lb,x,y+4)}
+ ctx.textAlign='left';ctx.textBaseline='alphabetic'}
+function render(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=bgGrad;ctx.fillRect(0,0,W,H);
+ const tmap=P.tshow==='colour'||P.tshow==='both';
+ if(tmap){if(Math.abs(t-tUpd)>0.25)updTemp();ctx.globalAlpha=0.72;ctx.imageSmoothingEnabled=true;ctx.drawImage(tc,0,0,W,H);ctx.globalAlpha=1}
+ if(P.tshow==='numbers'||P.tshow==='both')tempLabels();
+ if(P.zones)zones();
+ const s=BL*1.25;
+ for(const al of[false,true]){ctx.beginPath();for(const f of fish)if(!f.dead&&(f.alarm>=0)===al){const[x,y,a]=ip(f);addFish(x,y,a,s)}ctx.fillStyle=al?'#ffc93c':'#cdeef0';ctx.fill();if(tmap){ctx.strokeStyle='rgba(3,25,32,.75)';ctx.lineWidth=0.8;ctx.stroke()}}
+ if(wave&&t-wave.t0<1.2){const e=t-wave.t0;ctx.strokeStyle=`rgba(255,201,60,${1-e/1.2})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(wave.ox,wave.oy,BL*(1+e*6),0,6.283);ctx.stroke()}
+ flash=flash.filter(f=>t-f.t<0.8);for(const f of flash){const e=(t-f.t)/0.8;ctx.strokeStyle=`rgba(255,107,74,${1-e})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(f.x,f.y,BL*(1+e*3),0,6.283);ctx.stroke()}
+ for(const p of preds){if(p.dead)continue;const[x,y,a]=ip(p);ctx.setLineDash([4,6]);ctx.strokeStyle='rgba(255,107,74,.3)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,P.pvis*BL,0,6.283);ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();addFish(x,y,a,BL*4);ctx.fillStyle=p.hid?'rgba(255,107,74,.6)':'#ff6b4a';ctx.fill();
+  ctx.fillStyle='#3b0d05';ctx.beginPath();ctx.arc(x+Math.cos(a)*BL*1.2-Math.sin(a)*BL*0.3,y+Math.sin(a)*BL*1.2+Math.cos(a)*BL*0.3,BL*0.22,0,6.283);ctx.fill()}}
+
+function drawOrcas(){for(const o of orcas){const[x,y,a]=ip(o),L=BL*7,c=Math.cos(a),sn=Math.sin(a);
+ ctx.setLineDash([3,7]);ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,P.ovis*BL,0,6.283);ctx.stroke();ctx.setLineDash([]);
+ ctx.beginPath();addFish(x,y,a,L);ctx.fillStyle='#0b0f12';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=1.2;ctx.stroke();
+ ctx.fillStyle='#f4f8f8';for(const sd of[-1,1]){const u=0.2*L,v=sd*0.1*L;ctx.beginPath();ctx.ellipse(x+u*c-v*sn,y+u*sn+v*c,0.09*L,0.035*L,a,0,6.283);ctx.fill()}
+ ctx.beginPath();ctx.ellipse(x-0.12*L*c,y-0.12*L*sn,0.12*L,0.03*L,a,0,6.283);ctx.fillStyle='rgba(244,248,248,.55)';ctx.fill()}}
+function col(v){probe.style.color=`var(${v})`;return getComputedStyle(probe).color}
+function prep(c){const w=c.clientWidth,h=c.clientHeight,r=Math.min(2,devicePixelRatio||1);if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,w,h);x.font='13px Inter,sans-serif';return[x,w,h]}
+function drawHist(){const[x,w,h]=prep($('hist')),sub=col('--sub'),ln=col('--line'),tl=col('--teal'),ik=col('--ink');
+ const L=34,R=w<520?100:124,T=10,B=24,pw=w-L-R,ph=h-T-B;
+ x.strokeStyle=ln;x.fillStyle=sub;x.textAlign='right';x.textBaseline='middle';
+ for(const v of[0,0.5,1]){const y=T+ph*(1-v);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.fillText(v,L-6,y)}
+ x.textBaseline='top';x.textAlign='left';x.fillText('60 s ago',L,T+ph+6);x.textAlign='right';x.fillText('now',L+pw,T+ph+6);
+ if(hist.length<2)return;const X=i=>L+pw*(1-(hist.length-1-i)/119);
+ const line=(f,c,dash)=>{x.strokeStyle=c;x.lineWidth=2;x.setLineDash(dash);x.beginPath();hist.forEach((q,i)=>{const y=T+ph*(1-f(q));i?x.lineTo(X(i),y):x.moveTo(X(i),y)});x.stroke();x.setLineDash([])};
+ line(q=>q.p,tl,[]);line(q=>q.m,ik,[5,4]);
+ const lq=hist[hist.length-1];let y1=T+ph*(1-lq.p),y2=T+ph*(1-lq.m);if(Math.abs(y1-y2)<18){const md=(y1+y2)/2,up=y1<=y2;y1=md+(up?-9:9);y2=md+(up?9:-9)}
+ x.textAlign='left';x.textBaseline='middle';x.font='600 13px Inter,sans-serif';x.fillStyle=tl;x.fillText('Polarisation '+lq.p.toFixed(2),L+pw+8,y1);x.fillStyle=ik;x.fillText('Rotation '+lq.m.toFixed(2),L+pw+8,y2)}
+function drawPop(){const[x,w,h]=prep($('popc')),sub=col('--sub'),ln=col('--line'),tl=col('--teal'),ik=col('--ink');
+ const L=34,R=w<520?92:110,T=10,B=24,pw=w-L-R,ph=h-T-B,fm=Math.max(P.K,...popH.map(q=>q.f),10),pm=Math.max(4,...popH.map(q=>Math.max(q.s,q.o)));
+ x.strokeStyle=ln;x.fillStyle=sub;x.textBaseline='middle';
+ for(const v of[0,0.5,1]){const y=T+ph*(1-v);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.textAlign='right';x.fillText(Math.round(fm*v),L-6,y)}
+ x.textBaseline='top';x.textAlign='left';x.fillText('10 min ago',L,T+ph+6);x.textAlign='right';x.fillText('now',L+pw,T+ph+6);
+ if(popH.length<2)return;const X=i=>L+pw*(1-(popH.length-1-i)/299);
+ const line=(f,c,dash)=>{x.strokeStyle=c;x.lineWidth=2;x.setLineDash(dash);x.beginPath();popH.forEach((q,i)=>{const y=T+ph*(1-f(q));i?x.lineTo(X(i),y):x.moveTo(X(i),y)});x.stroke();x.setLineDash([])};
+ line(q=>q.f/fm,tl,[]);line(q=>q.s/pm,'#ff6b4a',[]);line(q=>q.o/pm,ik,[5,4]);
+ const lq=popH[popH.length-1],ys=[[T+ph*(1-lq.f/fm),tl,'Fish '+lq.f],[T+ph*(1-lq.s/pm),'#e0502f','Sharks '+lq.s],[T+ph*(1-lq.o/pm),ik,'Orcas '+lq.o]].sort((a,b)=>a[0]-b[0]);
+ for(let i=1;i<3;i++)if(ys[i][0]-ys[i-1][0]<16)ys[i][0]=ys[i-1][0]+16;
+ x.textAlign='left';x.textBaseline='middle';x.font='600 13px Inter,sans-serif';for(const q of ys){x.fillStyle=q[1];x.fillText(q[2],L+pw+8,Math.min(T+ph,q[0]))}
+ x.font='12px Inter,sans-serif';x.fillStyle=sub;x.textAlign='left';x.textBaseline='top';x.fillText('Sharks and orcas use a scale of 0–'+pm,L+6,T+2)}
+function drawWave(){const[x,w,h]=prep($('wave')),sub=col('--sub'),ln=col('--line'),al=col('--alarm');
+ const L=40,R=12,T=10,B=24,pw=w-L-R,ph=h-T-B;x.strokeStyle=ln;x.fillStyle=sub;x.textAlign='right';x.textBaseline='middle';
+ for(const v of[0,0.5,1]){const y=T+ph*(1-v);x.beginPath();x.moveTo(L,y);x.lineTo(L+pw,y);x.stroke();x.fillText(v*100+'%',L-6,y)}
+ x.textAlign='center';x.textBaseline='top';for(let s=0;s<=5;s++)x.fillText(s+(s===5?' s':''),L+pw*s/5,T+ph+6);
+ const all=waves.map(q=>q.pts);if(wave)all.push(wave.pts);
+ if(!all.length){x.fillStyle=sub;x.textBaseline='middle';x.fillText(w<420?'No warnings yet':'No warnings yet: let a shark near the shoal',L+pw/2,T+ph*0.3);$('wr').textContent='';return}
+ all.forEach((pts,k)=>{const last=k===all.length-1;x.strokeStyle=last?al:sub;x.globalAlpha=last?1:0.35;x.lineWidth=last?2.5:1.5;x.beginPath();pts.forEach((p,i)=>{const X=L+pw*Math.min(1,p[0]/5),Y=T+ph*(1-p[1]);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke()});x.globalAlpha=1;
+ const q=waves[waves.length-1];if(!q){$('wr').textContent='Warning spreading…';return}
+ const f=v=>v.toFixed(1)+' s';let s=`Last warning: reached ${Math.round(q.peak*100)}% of the shoal`;
+ s+=q.t50!=null?`, half of it in ${f(q.t50)}`+(q.t90!=null?` and 90% in ${f(q.t90)}.`:'.'):'. It never reached half: gaps between groups stopped it.';
+ if(q.spd)s+=` The wave travelled about ${q.spd.toFixed(0)} BL/s, ${(q.spd*BL/fishSpd()).toFixed(1)}× a fish’s cruising speed.`;
+ $('wr').textContent=wave?s+' A new warning is spreading now.':s}
+function ui(){const mn=Math.min(60,t)||1,rate=catchT.filter(c=>t-c<60).length/mn*60;
+ const items=P.pop==='breed'?[[G.live,'Fish'],[preds.filter(q=>!q.dead).length,'Sharks'],[orcas.length,'Orcas'],[starvedS+starvedO,'Starved (sharks + orcas)']]:[];
+ items.push([G.p.toFixed(2),'Polarisation p'],[G.m.toFixed(2),'Rotation m'],[G.big,'Fish in largest group'],[G.groups,'Groups of 3+'],[G.lone,'Fish on their own'],[G.dens.toFixed(1),'Neighbours within 3 BL'],[caught,'Fish caught'],[tries?Math.round(caught/tries*100)+'%':'–','Hunt success'],[P.np?rate.toFixed(1):'–','Catches per minute']);
+ if(P.no)items.push([eatenP,'Sharks eaten by orcas'],[preds.filter(p=>p.flee&&!p.dead).length+' of '+preds.filter(p=>!p.dead).length,'Sharks fleeing now']);if(P.no&&P.oeat)items.push([oFish,'Fish eaten by orcas']);
+ if(P.temp)items.push([Math.round(G.comf*100)+'%','In comfortable water']);
+ $('stats').innerHTML=items.map(i=>`<div class="st"><b>${i[0]}</b><span>${i[1]}</span></div>`).join('');drawHist();drawWave();drawPop()}
+
+function resize(){const r=fig.getBoundingClientRect(),nw=Math.max(200,r.width),nh=Math.max(200,r.height);dpr=Math.min(2,devicePixelRatio||1);
+ cv.width=Math.round(nw*dpr);cv.height=Math.round(nh*dpr);
+ if(fish.length){const sx=nw/W,sy=nh/H;for(const o of[...fish,...preds,...orcas]){o.x*=sx;o.y*=sy;o.px*=sx;o.py*=sy}}
+ W=nw;H=nh;BL=Math.max(6,Math.min(11,W/90));bgGrad=ctx.createLinearGradient(0,0,0,H);bgGrad.addColorStop(0,'#0d5262');bgGrad.addColorStop(1,'#05222c')}
+
+$('panel').addEventListener('input',e=>{const k=e.target.id.slice(2);if(!(k in P))return;const el=e.target;
+ P[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;const o=$('o-'+k);if(o)o.textContent=fmt(k,P[k]);
+ if(k==='model'){sync();reset()}if(k==='n')adjust();if(k==='np')adjustPred();if(k==='no')adjustOrca();if(k==='temp'||k==='pref'||k==='zones'){tUpd=-9;sync()}});
+$('presets').addEventListener('click',e=>{const p=e.target.dataset.p;if(!p)return;Object.assign(P,PRE[P.model][p]);sync()});
+$('play').addEventListener('click',()=>{run=!run;$('play').textContent=run?'Pause':'Play'});
+$('reset').addEventListener('click',()=>{reset();ui()});
+$('test').addEventListener('click',()=>{if(wave)endWave();for(const f of fish){f.alarm=-1;f.refr=0;f.wt=-1;f.seen=-99}nAlNow=0;const live=fish.filter(f=>!f.dead);if(live.length)alarm(live[Math.floor(rnd()*live.length)],false);if(!run){run=true;$('play').textContent='Pause'}});
+cv.addEventListener('pointerdown',e=>{const lp=preds.filter(p=>!p.dead);if(!lp.length)return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,dd=p=>Math.hypot(wd(p.x-x,W),wd(p.y-y,H));let b=lp[0];for(const p of lp)if(dd(p)<dd(b))b=p;b.x=b.px=x;b.y=b.py=y;b.rest=0.3});
+cv.addEventListener('pointermove',e=>{if(P.tshow==='off')return;const r=cv.getBoundingClientRect(),T=Tf((e.clientX-r.left)/W,(e.clientY-r.top)/H,t);$('sstHere').textContent='Under the pointer: '+T.toFixed(1)+' °C'});
+cv.addEventListener('pointerleave',()=>{$('sstHere').textContent=''});
+addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName)){e.preventDefault();$('play').click()}});
+
+sync();resize();reset();$('play').textContent=run?'Pause':'Play';
+const ro=new ResizeObserver(resize);ro.observe(fig);
+let last=performance.now(),acc=0,uiT=0;
+function frame(now){const el=Math.min(0.1,(now-last)/1000);last=now;
+ if(run){acc+=el*P.play;let s=0;while(acc>=TAU&&s<25){step();for(const p of preds)stepPred(p);for(const o of orcas)stepOrca(o);s++;acc-=TAU}if(s===25)acc=0;alpha=Math.min(1,acc/TAU)}
+ render();drawOrcas();if(now-uiT>250){uiT=now;ui()}requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
