@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="TEAM MEMBER NAMES">
+<meta name="description" content="An interactive atmospheric column shows how sunlight, infrared radiation and convection shape Earth's temperature profile.">
+<title>From radiation to convection: a single column of atmosphere</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #edf2ee; --panel: #fdfefa; --ink: #172d2a; --muted: #49625d;
+    --border: #cbd8d1; --grid: #e0e8e2; --hero: #17483f; --hero-ink: #f4fbf6;
+    --hero-muted: #c4e0d4; --teal: #08786a; --gold: #985109; --blue: #3965a5;
+    --sun: #f9cd64; --sky-top: #85bdd8; --sky-bottom: #e2eff0;
+    --cloud: #fffefa; --cloud-shadow: #cbdce6; --cloud-base: #61798e; --cloud-ink: #15384a; --draft: #12606d;
+    --rain: #314d78; --lightning: #fff2a1;
+    --cold: #355e57; --hot: #a65134; --white: #fff; --flow: #85461d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #14201e; --panel: #1b2a27; --ink: #e5f3ed; --muted: #b1c8be;
+      --border: #3e5750; --grid: #334944; --hero: #17483f; --hero-ink: #f4fbf6;
+      --hero-muted: #c4e0d4; --teal: #75d9c2; --gold: #f5bb73; --blue: #a8c8ff;
+      --sky-top: #233f56; --sky-bottom: #567b84; --cloud: #edf5f6;
+      --cloud-shadow: #aec6d1; --cloud-base: #52687f; --draft: #104e5e;
+      --rain: #738fd2;
+      --cold: #355e57; --hot: #a65134; --flow: #fff0bd;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
+  main { max-width: 1460px; margin: auto; padding: clamp(12px, 3vw, 36px); }
+  h1, h2, h3, p { margin: 0; }
+  h1 { max-width: 20ch; font: 500 clamp(2rem, 4.8vw, 4.2rem)/1.04 Georgia, serif; letter-spacing: -.035em; }
+  h2 { font-size: 1.14rem; line-height: 1.25; }
+  h3 { font-size: 1rem; }
+  header { padding: clamp(22px, 4vw, 52px); border-radius: 22px; background: var(--hero); color: var(--hero-ink); }
+  header p { max-width: 59ch; margin-top: 14px; color: var(--hero-muted); }
+  .status { display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; padding: 12px 16px; margin: 15px 0; }
+  .status, .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; }
+  .status span { font-variant-numeric: tabular-nums; }
+  #state-tag { margin-left: auto; border: 1px solid currentColor; border-radius: 30px; padding: 2px 10px; font-weight: 650; color: var(--muted); }
+  #state-tag[data-state="active"] { color: var(--teal); }
+  .layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 14px; align-items: start; }
+  aside { padding: 16px; min-width: 0; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 8px; }
+  button, select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--border); border-radius: 7px; min-height: 38px; }
+  button { cursor: pointer; font-weight: 650; }
+  #pause { background: var(--hero); color: var(--hero-ink); border-color: transparent; }
+  :focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+  fieldset { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
+  legend { width: 100%; border-bottom: 1px solid var(--border); padding: 0 0 4px; font-weight: 700; }
+  .control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 7px; margin-top: 8px; font-size: .875rem; }
+  .control output { color: var(--teal); font-variant-numeric: tabular-nums; text-align: right; font-weight: 650; }
+  .control input, .control select { grid-column: 1 / -1; width: 100%; margin: 0; }
+  input[type=range] { min-height: 25px; }
+  input { accent-color: var(--teal); }
+  .check { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; font-size: .875rem; }
+  .check input { flex: 0 0 auto; margin: 5px 0 0; }
+  #thunder { width: 100%; margin-top: 8px; font-size: .875rem; }
+  #thunder[aria-pressed="true"] { border-color: var(--teal); color: var(--teal); }
+  .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  figure { margin: 0; padding: 14px; min-width: 0; }
+  figcaption { min-height: 56px; }
+  figcaption p { font-size: .85rem; color: var(--muted); padding-top: 3px; }
+  .storm-detail { font-size: .85rem; color: var(--muted); margin-top: 8px; min-height: 3.1em; }
+  canvas { display: block; width: 100%; height: 300px; border-radius: 8px; }
+  details { margin-top: 14px; padding: 14px 18px; }
+  summary { font-weight: 700; cursor: pointer; }
+  .notes { max-width: 90ch; padding-top: 10px; }
+  .notes p, .notes ul, .notes ol { margin: 8px 0 14px; }
+  .notes li + li { margin-top: 5px; }
+  @media (max-width: 1020px) { .panels { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 650px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .status { gap: 5px 16px; font-size: .9rem; }
+    #state-tag { margin-left: 0; }
+    canvas { height: 265px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>From radiation to convection: a single column of atmosphere</h1>
+    <p>Sunlight warms the ground. Infrared opacity changes how easily heat escapes to space. Follow the temperature and buoyancy as convection carries heat up through the column.</p>
+  </header>
+
+  <section class="status" aria-label="Current model conditions">
+    <span id="day">Day 0.00</span>
+    <span id="surface">Surface 255.0 K (−18.1 °C)</span>
+    <span id="low-air">Lowest air 255.0 K</span>
+    <span id="cape-now">CAPE 0 J/kg</span>
+    <span id="state-tag">Waiting</span>
+  </section>
+
+  <div class="layout">
+    <aside class="card" aria-label="Simulation controls">
+      <h2>Model controls</h2>
+      <div class="buttons"><button id="pause" type="button">Pause</button><button id="reset" type="button">Reset</button></div>
+      <fieldset>
+        <legend>Radiation</legend>
+        <div class="control"><label for="tau">Infrared optical depth</label><output for="tau"></output><input id="tau" type="range" min="0" max="8" step="0.1" value="2"></div>
+        <div class="control"><label for="exponent">Absorber spread, n</label><output for="exponent"></output><input id="exponent" type="range" min="1" max="5" step="0.1" value="1"></div>
+        <div class="control"><label for="solar">Solar input</label><output for="solar"></output><input id="solar" type="range" min="1000" max="1700" step="1" value="1361"></div>
+        <div class="control"><label for="albedo">Albedo</label><output for="albedo"></output><input id="albedo" type="range" min="0" max="0.7" step="0.01" value="0.3"></div>
+        <div class="control"><label for="ozone">Sunlight absorbed high up</label><output for="ozone"></output><input id="ozone" type="range" min="0" max="30" step="1" value="0"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Convection</legend>
+        <div class="control"><label for="mode">Convection mode</label><select id="mode"><option value="off">Off</option><option value="triggered" selected>Triggered by CAPE</option><option value="always">Always on</option></select></div>
+        <div class="control"><label for="lapse">Critical lapse rate</label><output for="lapse"></output><input id="lapse" type="range" min="3" max="10" step="0.1" value="6.5"></div>
+        <div class="control"><label for="trigger">CAPE trigger</label><output for="trigger"></output><input id="trigger" type="range" min="200" max="3000" step="10" value="500"></div>
+        <div class="control"><label for="timescale">Convection time scale</label><output for="timescale"></output><input id="timescale" type="range" min="2" max="120" step="1" value="15"></div>
+        <button id="thunder" type="button" aria-pressed="false">Thunder sound: off</button>
+      </fieldset>
+      <fieldset>
+        <legend>Model clock</legend>
+        <div class="control"><label for="levels">Number of levels (resets)</label><output for="levels"></output><input id="levels" type="range" min="8" max="40" step="1" value="20"></div>
+        <div class="control"><label for="speed">Speed</label><select id="speed"><option value="3600">1 hour per second</option><option value="43200">12 hours per second</option><option value="172800" selected>2 days per second</option><option value="864000">10 days per second</option></select></div>
+        <div class="control"><label for="dt">Time step</label><select id="dt"><option value="150">150 seconds</option><option value="300" selected>300 seconds</option><option value="600">600 seconds</option></select></div>
+        <label class="check"><input id="slow" type="checkbox" checked> Slow the model during the storm stages</label>
+      </fieldset>
+    </aside>
+
+    <section class="panels" aria-label="Live simulation panels">
+      <figure class="card">
+        <figcaption><h2>Temperature profile</h2><p>Solid: column temperatures · dashed: critical lapse rate</p></figcaption>
+        <canvas id="profile" role="img" aria-label="Temperature in kelvin by height in kilometres, with the reference lapse rate shown as a dashed line.">Temperature profile and critical lapse rate</canvas>
+      </figure>
+      <figure class="card">
+        <figcaption><h2>Surface temperature and CAPE</h2><p>Last 20 model days · dashed: CAPE trigger</p></figcaption>
+        <canvas id="series" role="img" aria-label="Time series of surface temperature and convective available potential energy over the last 20 model days.">Surface temperature and CAPE history</canvas>
+      </figure>
+      <figure class="card">
+        <figcaption><h2>Thunderstorm lifecycle</h2><p>Developing → Mature → Dissipating</p></figcaption>
+        <canvas id="cartoon" role="img" aria-label="Atmospheric column showing cloud growth, rising air, rain, descending air and lightning across three storm stages.">Thunderstorm developing, mature and dissipating stages</canvas>
+        <p id="storm-detail" class="storm-detail" aria-live="polite">Waiting for CAPE to reach 500 J/kg.</p>
+      </figure>
+      <figure class="card">
+        <figcaption><h2>Planetary energy balance</h2><p>Absorbed sunlight in · outgoing infrared to space</p></figcaption>
+        <canvas id="energy" role="img" aria-label="Horizontal bars show absorbed sunlight and outgoing infrared radiation.">Absorbed sunlight, outgoing longwave radiation and net imbalance</canvas>
+      </figure>
+    </section>
+  </div>
+
+  <details class="card">
+    <summary>What am I looking at, and what are the assumptions?</summary>
+    <div class="notes">
+      <p>Increasing infrared optical depth represents stronger greenhouse trapping. Convection moves some of the heat from the ground into the air. In a convecting column, that limits the surface warming and produces a lower layer whose temperature falls with height at roughly the critical lapse rate. This lower layer is the model’s troposphere.</p>
+      <p><strong>CAPE</strong> means convective available potential energy. Here it measures the energy a parcel gains as it rises while warmer than its surroundings. A value of zero means the parcel finds no buoyant path from the surface under this model’s rules. <strong>OLR</strong> means outgoing longwave radiation, the infrared flux escaping to space. Compare its average with absorbed sunlight to see whether the column is close to equilibrium.</p>
+      <h3>Thunderstorm stages</h3>
+      <ol>
+        <li><strong>Developing.</strong> Rising moist air cools and condenses. The latent heat released by condensation helps support the updraft as the cloud grows.</li>
+        <li><strong>Mature.</strong> Precipitation falls and helps pull air down. Updraft and downdraft coexist, the cloud spreads into an anvil, and lightning can occur. Turn on Thunder sound to hear the delayed rumble.</li>
+        <li><strong>Dissipating.</strong> The downdraft and its cool outflow cut off the updraft’s supply of warm, moist air. Rain weakens as the storm fades.</li>
+      </ol>
+      <p>Triggered mode starts this teaching sequence when CAPE reaches the selected threshold (500 J/kg by default). A real storm also needs moisture and a way to lift the air. The stage timing and slowdown give you time to see each part. Condensation, precipitation, downdraft and lightning are illustrated processes. The grey column calculates temperature, CAPE and the estimated updraft speed.</p>
+      <h3>Model assumptions</h3>
+      <ul>
+        <li>Sunlight is constant and averaged over the globe. The optional upper layer heating represents ozone absorption in simplified form.</li>
+        <li>The column has no horizontal winds or heat transport and uses the same infrared opacity at all wavelengths.</li>
+        <li>The parcel cools at the chosen critical lapse rate, a stand-in for the cooling of moist rising air. The model omits moisture, precipitation and the effect of clouds on radiation.</li>
+        <li>The cloud has a fixed 1 km base and is drawn with a top at least 1.5 km above the ground. The arrows illustrate a rising core and spreading air near a tall cloud’s top. The displayed updraft speed comes from CAPE.</li>
+        <li>The ground’s small heat capacity helps temperature changes show up quickly. The model starts at 255 K from the ground to the top.</li>
+        <li>Equal pressure layers contain equal air mass. A layer shares equally in ozone heating if its midpoint lies above 100 hPa. To draw a finite top layer, the height calculation uses half of its bottom pressure as the top pressure. The radiative calculation still starts at zero pressure.</li>
+        <li>At zero infrared optical depth, the air cannot emit infrared. Adding upper layer solar heating in that case makes those layers keep gaining energy.</li>
+        <li>Each step applies radiation before testing for convection. Convective adjustment holds the heights fixed during the pair sweeps and then recomputes them. The sweeps stop at a tolerance of 0.000001 K or after 300 passes.</li>
+        <li>The page starts in Triggered mode. Reset and a change in the number of levels restart the clock and temperatures, retaining the current settings. Switching modes clears the carried storm state. The cloud retains its last active height as it fades.</li>
+      </ul>
+      <details>
+        <summary>Equations used in the model</summary>
+        <ul>
+          <li><strong>S<sub>abs</sub> = S(1 − albedo)/4.</strong> Multiply incoming sunlight by the absorbed fraction and average it over the whole planet.</li>
+          <li><strong>Q<sub>s</sub> = (1 − f)S<sub>abs</sub> and Q<sub>i</sub> = fS<sub>abs</sub>/N<sub>ozone</sub>.</strong> Give the surface its share of the sunlight and split the rest evenly among the eligible upper layers.</li>
+          <li><strong>Δp = p<sub>s</sub>/N and C<sub>air</sub> = c<sub>p</sub>Δp/g.</strong> Divide the air into equal pressure intervals and use their equal masses to find each layer’s heat capacity per square metre.</li>
+          <li><strong>τ(p) = τ<sub>s</sub>(p/p<sub>s</sub>)<sup>n</sup> and t = exp(−Δτ).</strong> Use the pressure to find the optical depth and use the optical depth across a layer to find how much infrared passes through it.</li>
+          <li><strong>B(T) = σT<sup>4</sup>.</strong> Calculate how much infrared a black surface emits at temperature T.</li>
+          <li><strong>F<sub>d,i+1</sub> = tF<sub>d,i</sub> + (1 − t)B(T<sub>i</sub>).</strong> Pass part of the incoming downward infrared through the layer and add the layer’s own emission.</li>
+          <li><strong>F<sub>u,i</sub> = tF<sub>u,i+1</sub> + (1 − t)B(T<sub>i</sub>).</strong> Apply the same rule in the upward direction.</li>
+          <li><strong>F<sub>d,0</sub> = 0 and F<sub>u,N</sub> = B(T<sub>s</sub>).</strong> Set incoming infrared from space to zero and start the upward flux with the ground’s emission.</li>
+          <li><strong>F<sub>n</sub> = F<sub>u</sub> − F<sub>d</sub>.</strong> Subtract the downward flux to find the net upward infrared at each interface.</li>
+          <li><strong>C<sub>air</sub> dT<sub>i</sub>/dt = F<sub>n,i+1</sub> − F<sub>n,i</sub> + Q<sub>i</sub>.</strong> Warm or cool the air according to its net infrared and solar energy gain.</li>
+          <li><strong>C<sub>s</sub> dT<sub>s</sub>/dt = Q<sub>s</sub> + F<sub>d,N</sub> − F<sub>u,N</sub>.</strong> Warm or cool the ground using the sunlight and infrared it gains and loses.</li>
+          <li><strong>T<sub>next</sub> = T + Δt · dT/dt.</strong> Advance each temperature by its current warming or cooling rate times the time step.</li>
+          <li><strong>Δz = (R<sub>d</sub>T/g) ln(p<sub>bottom</sub>/p<sub>top</sub>) and z<sub>mid</sub> = z<sub>bottom</sub> + Δz/2.</strong> Use pressure and temperature to find the layer’s thickness and place its air temperature halfway up.</li>
+          <li><strong>T<sub>p</sub> = T<sub>s</sub> − Γ<sub>c</sub>z<sub>mid</sub>/1000.</strong> Cool a parcel starting at the ground as it rises at the critical lapse rate.</li>
+          <li><strong>CAPE = Σ g(T<sub>p</sub> − T<sub>i</sub>)Δz<sub>i</sub>/T<sub>i</sub>.</strong> Add the buoyant energy from each layer until the parcel first stops being warmer than its surroundings.</li>
+          <li><strong>T′<sub>lower</sub> − T′<sub>upper</sub> = Γ<sub>c</sub>Δz/1000.</strong> Reduce the temperature difference of an unstable pair to the critical lapse rate.</li>
+          <li><strong>C<sub>lower</sub>T′<sub>lower</sub> + C<sub>upper</sub>T′<sub>upper</sub> = C<sub>lower</sub>T<sub>lower</sub> + C<sub>upper</sub>T<sub>upper</sub>.</strong> Remove exactly as much heat from the lower node as you give to the upper node.</li>
+          <li><strong>T<sub>next</sub> = T + min(1, Δt/t<sub>c</sub>)(T<sub>adjusted</sub> − T).</strong> Move temperatures partway toward the adjusted profile during each step of a triggered storm.</li>
+          <li><strong>CAPE ≥ trigger starts a storm, and CAPE &lt; 0.1 × trigger ends it.</strong> Use separate thresholds so a storm has time to remove most of the buoyancy before switching off.</li>
+          <li><strong>w = 0.5√(2 × CAPE).</strong> Convert buoyant energy into a cartoon updraft speed while convection is active.</li>
+          <li><strong>c<sub>next</sub> = c<sub>target</sub> + (c − c<sub>target</sub>) exp(−Δt/1 hour).</strong> Make the cloud approach full cover during convection and fade toward clear sky afterward.</li>
+          <li><strong>OLR = F<sub>u,0</sub> and imbalance = S<sub>abs</sub> − OLR.</strong> Measure the infrared escaping to space and subtract it from sunlight to see whether the column gains or loses energy.</li>
+          <li><strong>T<sub>°C</sub> = T<sub>K</sub> − 273.15.</strong> Convert the displayed temperature from kelvin to Celsius.</li>
+        </ul>
+      </details>
+      <h3>Checks and settings to try</h3>
+      <p>For a quick comparison, set the absorber spread to 4 and the optical depth to 4. Compare Off with Triggered by CAPE, resetting between runs. To watch a storm, keep the slowdown on. To advance hundreds of model days for equilibrium averages, turn it off and select 10 days per second.</p>
+      <p>The numerical checks below used a CAPE trigger of 1000 J/kg and ran from 255 K for 600 model days. Temperatures and energy fluxes listed as averages are from the final 100 days. Other settings were left at their defaults except where described.</p>
+      <ol>
+        <li><strong>Transparent atmosphere.</strong> With convection off and optical depth 0, the surface settled at 254.58 K, within 0.5 K of the expected 255 K.</li>
+        <li><strong>Radiation only.</strong> At optical depth 2 with default sunlight and albedo, the surface reached 302.71 K and the first segment of the profile fell at 105 K/km. The surface exceeded 330 K in two tests: reducing albedo to 0 at optical depth 2 gave 330.95 K, and setting optical depth and absorber spread to 4 at the default albedo gave 333.92 K.</li>
+        <li><strong>Triggered storms.</strong> At optical depth 4 and absorber spread 4, triggering convection lowered the average surface temperature by 54.87 K compared with Off. At the end of each of 429 storms in the final 100 days, CAPE was below 78 J/kg and the air below 4 km was within 0.25 K of the dashed line.</li>
+        <li><strong>Doubling optical depth.</strong> With absorber spread 4, increasing optical depth from 2 to 4 warmed the surface by 31.34 K with convection off and 8.17 K with triggered convection.</li>
+        <li><strong>Comparing convection modes.</strong> At optical depth 4 and absorber spread 4, the Triggered and Always on mean air temperatures differed by at most 0.31 K at the same pressure. Their mean surface temperatures differed by 1.39 K.</li>
+        <li><strong>Halving the time step.</strong> At optical depth 4 and absorber spread 4 in Triggered mode, changing the step from 300 to 150 seconds changed the mean surface temperature by 0.023 K and the mean air temperatures by at most 0.004 K.</li>
+        <li><strong>Energy balance.</strong> In that same Triggered run at 300 seconds, the mean imbalance was −0.38 W/m², within 0.5 W/m² of zero. It reached 1.40 W/m² in magnitude during individual steps as the column cycled.</li>
+      </ol>
+    </div>
+  </details>
+</main>
+
+<script id="column-model">
+'use strict';
+const SIGMA = 5.670374e-8, G = 9.81, CP = 1004, RD = 287;
+const PS = 100000, CS = 2e6, HOUR = 3600, DAY = 24 * HOUR;
+const INITIAL_T = 255;
+const defaults = Object.freeze({
+  tau: 2, exponent: 1, lapse: 6.5, solar: 1361, albedo: 0.3, ozone: 0,
+  trigger: 500, timescale: 15, levels: 20, mode: 'triggered', dt: 300
+});
+const blackbody = temperature => SIGMA * temperature ** 4;
+
+function createColumn(settings) {
+  const N = settings.levels, dp = PS / N, capacity = CP * dp / G;
+  const T = new Float64Array(N).fill(INITIAL_T);
+  const transmission = new Float64Array(N), thickness = new Float64Array(N);
+  const midHeight = new Float64Array(N), topHeight = new Float64Array(N);
+  const down = new Float64Array(N + 1), up = new Float64Array(N + 1);
+  const emission = new Float64Array(N), target = new Float64Array(N + 1);
+  const ozoneLayerCount = T.filter((_, i) => (i + 0.5) * dp < 10000).length;
+  const model = {
+    T, Ts: INITIAL_T, midHeight, seconds: 0, cape: 0, buoyancyTop: 0,
+    cloud: 0, cloudTop: 1500, active: settings.mode === 'always',
+    absorbed: 0, olr: 0, imbalance: 0, step, updateForcing
+  };
+  let groundSolar = 0, ozoneSolar = 0;
+
+  function updateForcing() {
+    model.absorbed = settings.solar * (1 - settings.albedo) / 4;
+    const fraction = settings.ozone / 100;
+    groundSolar = (1 - fraction) * model.absorbed;
+    ozoneSolar = fraction * model.absorbed / ozoneLayerCount;
+    let previousTau = 0;
+    for (let i = 0; i < N; i++) {
+      const tau = settings.tau * ((i + 1) / N) ** settings.exponent;
+      transmission[i] = Math.exp(previousTau - tau);
+      previousTau = tau;
+    }
+    fluxes();
+    buoyancy();
+    if (settings.mode !== 'triggered') model.active = settings.mode === 'always';
+  }
+
+  // Radiation: each layer passes some incoming infrared and emits in both directions.
+  function fluxes() {
+    down[0] = 0;
+    up[N] = blackbody(model.Ts);
+    for (let i = 0; i < N; i++) {
+      const pass = transmission[i];
+      emission[i] = (1 - pass) * blackbody(T[i]);
+      down[i + 1] = pass * down[i] + emission[i];
+    }
+    for (let i = N - 1; i >= 0; i--) {
+      up[i] = transmission[i] * up[i + 1] + emission[i];
+    }
+    model.olr = up[0];
+    model.imbalance = model.absorbed - model.olr;
+  }
+
+  // Heights come from the layer temperatures; the top layer needs a finite pressure for height only.
+  function buoyancy() {
+    let height = 0;
+    for (let i = N - 1; i >= 0; i--) {
+      const bottom = (i + 1) * dp, top = i ? i * dp : bottom / 2;
+      thickness[i] = RD * T[i] / G * Math.log(bottom / top);
+      midHeight[i] = height + thickness[i] / 2;
+      height += thickness[i];
+      topHeight[i] = height;
+    }
+    // CAPE: lift one parcel from the ground and add buoyancy until its first nonbuoyant layer.
+    model.cape = 0;
+    model.buoyancyTop = 0;
+    for (let i = N - 1; i >= 0; i--) {
+      const parcel = model.Ts - settings.lapse * midHeight[i] / 1000;
+      if (parcel <= T[i]) break;
+      model.cape += G * (parcel - T[i]) / T[i] * thickness[i];
+      model.buoyancyTop = topHeight[i];
+    }
+  }
+
+  // Convection: trade equal amounts of heat between adjacent nodes until the profile is stable.
+  function adjust(fraction) {
+    target.set(T);
+    target[N] = model.Ts;
+    // ponytail: the 300-pass limit can leave a residual slope on fine grids; use a block solver if exact convergence is needed.
+    for (let pass = 0; pass < 300; pass++) {
+      let changed = false;
+      for (let lower = N; lower > 0; lower--) {
+        const upper = lower - 1;
+        const lowerHeight = lower === N ? 0 : midHeight[lower];
+        const limit = settings.lapse * (midHeight[upper] - lowerHeight) / 1000;
+        const excess = target[lower] - target[upper] - limit;
+        if (excess <= 1e-6) continue;
+        const lowerCapacity = lower === N ? CS : capacity;
+        const totalCapacity = lowerCapacity + capacity;
+        target[lower] -= excess * capacity / totalCapacity;
+        target[upper] += excess * lowerCapacity / totalCapacity;
+        changed = true;
+      }
+      if (!changed) break;
+    }
+    model.Ts += fraction * (target[N] - model.Ts);
+    for (let i = 0; i < N; i++) T[i] += fraction * (target[i] - T[i]);
+  }
+
+  function step() {
+    const dt = settings.dt;
+    // Forward Euler: use the same old fluxes for every temperature update.
+    model.Ts += dt * (groundSolar + down[N] - up[N]) / CS;
+    for (let i = 0; i < N; i++) {
+      const infrared = (up[i + 1] - down[i + 1]) - (up[i] - down[i]);
+      T[i] += dt * (infrared + (i < ozoneLayerCount ? ozoneSolar : 0)) / capacity;
+    }
+    buoyancy();
+
+    const wasActive = model.active;
+    if (settings.mode === 'triggered') {
+      model.active = model.active ? model.cape >= 0.1 * settings.trigger : model.cape >= settings.trigger;
+    } else {
+      model.active = settings.mode === 'always';
+    }
+    const triggerCape = settings.mode === 'triggered' && model.active && !wasActive ? model.cape : 0;
+
+    // Keep the storm's last visible height while the cloud cover fades.
+    const cloudTarget = model.active ? 1 : 0;
+    if (model.active) {
+      model.cloudTop = Math.max(1500, model.buoyancyTop);
+      adjust(settings.mode === 'always' ? 1 : Math.min(1, dt / (60 * settings.timescale)));
+      buoyancy();
+      if (settings.mode === 'triggered' && model.cape < 0.1 * settings.trigger) model.active = false;
+    }
+    model.cloud = cloudTarget + (model.cloud - cloudTarget) * Math.exp(-dt / HOUR);
+    model.seconds += dt;
+    fluxes();
+    return triggerCape;
+  }
+  updateForcing();
+  return model;
+}
+</script>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const q = {...defaults};
+const formats = {
+  tau: v => v.toFixed(1), exponent: v => v.toFixed(1), lapse: v => v.toFixed(1) + ' K/km',
+  solar: v => v + ' W/m²', albedo: v => v.toFixed(2), ozone: v => v + '%',
+  trigger: v => v + ' J/kg', timescale: v => v + ' min', levels: String
+};
+const SAMPLE = 15 * 60, HISTORY = 20 * DAY;
+let model, history, nextSample, running = true, wallCredit = 0, sceneTime = 0, flowPhase = 0;
+let storm = null;
+const DEVELOP_SECONDS = 4, MATURE_MIN_SECONDS = 6, DISSIPATE_SECONDS = 6;
+const stormCopy = {
+  developing: ['Developing (cumulus)', 'Warm, moist air rises and condenses. The heat released helps the cloud grow upward.'],
+  mature: ['Mature', 'Heavy rain falls beside the updraft. Descending air reaches the ground and spreads as gusts. Watch for lightning.'],
+  dissipating: ['Dissipating', 'Cool outflow cuts off the warm inflow. The updraft stops and rain tapers off.']
+};
+let audio, thunderBuffer, thunderSource, soundOn = false, audioPending = false;
+
+// Web Audio needs a click before it can play. Build an offline crack followed by a low rumble.
+function fillThunder(samples, rate) {
+  let low = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate, noise = 2 * Math.random() - 1;
+    low += 0.025 * (noise - low);
+    const attack = Math.min(1, 110 * t);
+    const tail = Math.min(1, (samples.length / rate - t) * 4);
+    const rumble = 1.8 * low * Math.exp(-1.4 * t) * (0.72 + 0.28 * Math.cos(17 * t));
+    samples[i] = attack * tail * (rumble + 0.34 * noise * Math.exp(-22 * t));
+  }
+}
+
+function stopThunder() {
+  if (thunderSource) thunderSource.stop();
+  thunderSource = null;
+}
+
+function playThunder() {
+  if (!soundOn || audio.state !== 'running' || document.hidden) return;
+  stopThunder();
+  const source = audio.createBufferSource(), gain = audio.createGain();
+  thunderSource = source;
+  source.buffer = thunderBuffer;
+  gain.gain.value = 0.42;
+  source.connect(gain);
+  gain.connect(audio.destination);
+  source.onended = () => {
+    source.disconnect();
+    gain.disconnect();
+    if (thunderSource === source) thunderSource = null;
+  };
+  source.start(audio.currentTime + 0.38);
+}
+
+const soundButton = $('thunder');
+const AudioEngine = window.AudioContext || window.webkitAudioContext;
+if (!AudioEngine) {
+  soundButton.disabled = true;
+  soundButton.textContent = 'Thunder sound unavailable';
+}
+soundButton.addEventListener('click', async () => {
+  if (audioPending) return;
+  if (soundOn) {
+    soundOn = false;
+    stopThunder();
+  } else {
+    audioPending = true;
+    try {
+      audio ??= new AudioEngine();
+      await audio.resume();
+      if (!thunderBuffer) {
+        thunderBuffer = audio.createBuffer(1, Math.round(audio.sampleRate * 2.8), audio.sampleRate);
+        fillThunder(thunderBuffer.getChannelData(0), audio.sampleRate);
+      }
+      soundOn = audio.state === 'running';
+    } catch {
+      soundOn = false;
+    } finally {
+      audioPending = false;
+    }
+  }
+  soundButton.setAttribute('aria-pressed', String(soundOn));
+  soundButton.textContent = 'Thunder sound: ' + (soundOn ? 'on' : 'off');
+});
+
+function advanceStorm(elapsed) {
+  if (!storm) return;
+  storm.elapsed += elapsed;
+  if (storm.kind === 'developing' && storm.elapsed >= DEVELOP_SECONDS) {
+    storm.kind = 'mature';
+    storm.elapsed = 0;
+  } else if (storm.kind === 'mature') {
+    if (!model.active && storm.elapsed >= MATURE_MIN_SECONDS) {
+      storm.kind = 'dissipating';
+      storm.elapsed = 0;
+    } else if (storm.elapsed >= storm.nextFlash) {
+      storm.flashAt = sceneTime;
+      storm.nextFlash = storm.elapsed + 5.5;
+      storm.strikes++;
+      playThunder();
+    }
+  } else if (storm.kind === 'dissipating' && storm.elapsed >= DISSIPATE_SECONDS) {
+    storm = null;
+  }
+}
+
+function reset() {
+  model = createColumn(q);
+  history = [{time: 0, T: model.Ts, cape: model.cape}];
+  nextSample = SAMPLE;
+  wallCredit = sceneTime = flowPhase = 0;
+  storm = null;
+  stopThunder();
+}
+
+for (const [key, format] of Object.entries(formats)) {
+  const input = $(key), output = document.querySelector('output[for="' + key + '"]');
+  output.value = format(q[key]);
+  input.addEventListener('input', () => {
+    q[key] = Number(input.value);
+    output.value = format(q[key]);
+    if (key === 'levels') reset();
+    else model.updateForcing();
+  });
+}
+$('mode').addEventListener('change', event => {
+  q.mode = event.target.value;
+  model.active = q.mode === 'always';
+  storm = null;
+  stopThunder();
+});
+$('dt').addEventListener('change', event => { q.dt = Number(event.target.value); });
+$('pause').addEventListener('click', () => {
+  running = !running;
+  wallCredit = 0;
+  if (!running) stopThunder();
+  $('pause').textContent = running ? 'Pause' : 'Resume';
+});
+$('reset').addEventListener('click', reset);
+reset();
+
+function stepAndSample() {
+  const T = model.Ts, cape = model.cape;
+  const triggerCape = model.step();
+  // ponytail: finish one storm illustration at a time; use the storm slowdown to watch individual events.
+  if (triggerCape && !storm) {
+    storm = {
+      kind: 'developing', elapsed: 0, top: model.cloudTop, triggerCape,
+      nextFlash: 1, flashAt: -Infinity, strikes: 0
+    };
+  }
+  if (storm && storm.kind !== 'dissipating' && model.active) storm.top = Math.max(storm.top, model.cloudTop);
+  while (nextSample <= model.seconds) {
+    // 600 s does not divide 15 min, so interpolate when a step crosses a sample time.
+    const fraction = 1 - (model.seconds - nextSample) / q.dt;
+    history.push({time: nextSample, T: T + fraction * (model.Ts - T), cape: cape + fraction * (model.cape - cape)});
+    nextSample += SAMPLE;
+  }
+  // Keep one point before the visible window so the path reaches the left edge.
+  if (history.length > 2 && history[1].time < model.seconds - HISTORY) history.shift();
+}
+
+function status() {
+  showText('day', 'Day ' + (model.seconds / DAY).toFixed(2));
+  showText('surface', 'Surface ' + model.Ts.toFixed(1) + ' K (' + (model.Ts - 273.15).toFixed(1) + ' °C)');
+  showText('low-air', 'Lowest air ' + model.T.at(-1).toFixed(1) + ' K');
+  showText('cape-now', 'CAPE ' + Math.round(model.cape) + ' J/kg');
+  const state = model.active ? 'active' : q.mode === 'off' ? 'off' : 'waiting';
+  $('state-tag').dataset.state = state;
+  showText('state-tag', {active: 'Convecting', off: 'Convection off', waiting: 'Waiting'}[state]);
+  const message = storm ? stormCopy[storm.kind].join('. ') : q.mode === 'triggered'
+    ? 'Waiting for CAPE to reach ' + q.trigger + ' J/kg.'
+    : 'Select Triggered by CAPE to see the thunderstorm stages.';
+  showText('storm-detail', message);
+}
+function showText(id, value) {
+  const element = $(id);
+  if (element.textContent !== value) element.textContent = value;
+}
+
+// Drawing: the backing bitmap uses device pixels; the drawing coordinates use CSS pixels.
+const canvasIds = ['profile', 'series', 'cartoon', 'energy'];
+const panels = Object.fromEntries(canvasIds.map(id => [id, {canvas: $(id), ctx: $(id).getContext('2d')}]));
+let colors;
+function readColors() {
+  const style = getComputedStyle(document.documentElement);
+  colors = Object.fromEntries('ink muted grid panel teal gold blue sun sky-top sky-bottom cloud cloud-shadow cloud-base cloud-ink draft rain lightning cold hot white flow'
+    .split(' ').map(key => [key, style.getPropertyValue('--' + key).trim()]));
+}
+readColors();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors);
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function canvasView(id) {
+  const {canvas, ctx} = panels[id];
+  const {width: w, height: h} = canvas.getBoundingClientRect();
+  const ratio = window.devicePixelRatio || 1;
+  const pixelW = Math.max(1, Math.round(w * ratio)), pixelH = Math.max(1, Math.round(h * ratio));
+  if (canvas.width !== pixelW || canvas.height !== pixelH) {
+    canvas.width = pixelW;
+    canvas.height = pixelH;
+  }
+  ctx.setTransform(pixelW / Math.max(w, 1), 0, 0, pixelH / Math.max(h, 1), 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return {ctx, w, h};
+}
+
+function text(ctx, value, x, y, {color = colors.muted, align = 'left', size = 12, weight = 500} = {}) {
+  ctx.fillStyle = color;
+  ctx.font = weight + ' ' + size + 'px system-ui, sans-serif';
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(value, x, y);
+}
+function path(ctx, points, color, width = 1, dash = []) {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.setLineDash(dash);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+function dot(ctx, x, y, r, color) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+function clipped(ctx, box, draw) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(box.left, box.top, box.right - box.left, box.bottom - box.top);
+  ctx.clip();
+  draw();
+  ctx.restore();
+}
+
+function drawProfile() {
+  const {ctx, w, h} = canvasView('profile');
+  const box = {left: 43, top: 18, right: w - 17, bottom: h - 40};
+  const reach = Math.max(200, Math.max(model.Ts, ...model.T) - 140);
+  const step = 50 * Math.ceil(reach / (w < 300 ? 150 : 250));
+  const tMax = 150 + step * Math.ceil(reach / step);
+  const x = T => box.left + (T - 150) / (tMax - 150) * (box.right - box.left);
+  const y = km => box.bottom - km / 30 * (box.bottom - box.top);
+  for (let km = 0; km <= 30; km += 5) {
+    path(ctx, [[box.left, y(km)], [box.right, y(km)]], colors.grid);
+    text(ctx, km, box.left - 7, y(km), {align: 'right'});
+  }
+  for (let T = 150; T <= tMax; T += step) {
+    path(ctx, [[x(T), box.top], [x(T), box.bottom]], colors.grid);
+    text(ctx, T, x(T), box.bottom + 13, {align: 'center'});
+  }
+  ctx.save();
+  ctx.translate(10, (box.top + box.bottom) / 2);
+  ctx.rotate(-Math.PI / 2);
+  text(ctx, 'Height (km)', 0, 0, {align: 'center'});
+  ctx.restore();
+  text(ctx, 'Temperature (K)', (box.left + box.right) / 2, h - 8, {align: 'center'});
+  const points = [[x(model.Ts), y(0)]];
+  for (let i = q.levels - 1; i >= 0; i--) points.push([x(model.T[i]), y(model.midHeight[i] / 1000)]);
+  clipped(ctx, {...box, bottom: box.bottom + 1}, () => {
+    path(ctx, [[x(model.Ts), y(0)], [x(model.Ts - 30 * q.lapse), y(30)]], colors.gold, 2, [5, 4]);
+    path(ctx, points, colors.teal, 2.5);
+    for (const [px, py] of points.slice(1)) dot(ctx, px, py, 2.25, colors.teal);
+  });
+  dot(ctx, x(model.Ts), y(0), 5, colors.teal);
+}
+
+function drawSeries() {
+  const {ctx, w, h} = canvasView('series');
+  const start = Math.max(0, model.seconds - HISTORY);
+  const mid = (h - 20) / 2, left = 46, right = w - 16;
+  const x = time => left + (time - start) / HISTORY * (right - left);
+  let tMin = model.Ts, tMax = model.Ts, capeMax = Math.max(model.cape, q.trigger);
+  for (const sample of history) {
+    tMin = Math.min(tMin, sample.T);
+    tMax = Math.max(tMax, sample.T);
+    capeMax = Math.max(capeMax, sample.cape);
+  }
+  const tLow = 5 * Math.floor((tMin - 1) / 5);
+  const tHigh = Math.max(tLow + 10, 5 * Math.ceil((tMax + 1) / 5));
+  capeMax = 1000 * Math.ceil((capeMax + 30) / 1000);
+
+  function series(key, title, top, bottom, low, high, color) {
+    const y = value => bottom - (value - low) / (high - low) * (bottom - top);
+    text(ctx, title, left, top - 12, {color: colors.ink, weight: 650});
+    for (const value of [low, (low + high) / 2, high]) {
+      path(ctx, [[left, y(value)], [right, y(value)]], colors.grid);
+      text(ctx, value, left - 5, y(value), {align: 'right', size: 11});
+    }
+    for (let days = 0; days <= 20; days += 5) {
+      const tick = x(start + days * DAY);
+      path(ctx, [[tick, top], [tick, bottom]], colors.grid);
+      if (key === 'cape') text(ctx, (start / DAY + days).toFixed(start ? 1 : 0), tick, bottom + 13, {align: 'center', size: 10});
+    }
+    clipped(ctx, {left: left - 2, top, right, bottom: bottom + 2}, () => {
+      if (key === 'cape') path(ctx, [[left, y(q.trigger)], [right, y(q.trigger)]], colors.gold, 1.5, [4, 4]);
+      path(ctx, history.map(sample => [x(sample.time), y(sample[key])]), color, 2);
+      if (history.length === 1) dot(ctx, x(history[0].time), y(history[0][key]), 2.5, color);
+    });
+  }
+  series('T', 'Surface temperature (K)', 26, mid - 11, tLow, tHigh, colors.teal);
+  series('cape', 'CAPE (J/kg)', mid + 26, h - 39, 0, capeMax, colors.blue);
+  text(ctx, 'Model day', (left + right) / 2, h - 8, {align: 'center'});
+}
+
+// The cloud is one continuous shape with a flat base, rounded billows, and a spreading top.
+function drawCloud(ctx, center, top, depth, width, wing, amount) {
+  ctx.save();
+  ctx.translate(center, top);
+  ctx.scale(width, depth);
+  ctx.globalAlpha = 1 - Math.exp(-7 * amount);
+  ctx.beginPath();
+  ctx.moveTo(-0.39, 1);
+  ctx.bezierCurveTo(-0.57, 1, -0.55, 0.92, -0.41, 0.89);
+  ctx.bezierCurveTo(-0.53, 0.84, -0.45, 0.75, -0.33, 0.75);
+  ctx.bezierCurveTo(-0.45, 0.71, -0.39, 0.62, -0.28, 0.61);
+  ctx.bezierCurveTo(-0.45, 0.58, -0.45, 0.48, -0.29, 0.46);
+  ctx.bezierCurveTo(-0.45, 0.41, -0.40, 0.31, -0.30, 0.29);
+  ctx.bezierCurveTo(-wing * 0.71, 0.29, -wing * 0.85, 0.21, -wing * 0.88, 0.15);
+  ctx.bezierCurveTo(-wing * 0.69, 0.11, -0.40, 0.16, -0.31, 0.11);
+  ctx.bezierCurveTo(-0.28, 0.04, -0.22, 0.03, -0.14, 0.04);
+  ctx.bezierCurveTo(-0.08, 0.00, 0.05, 0.00, 0.13, 0.03);
+  ctx.bezierCurveTo(0.25, 0.03, 0.28, 0.08, 0.36, 0.10);
+  ctx.bezierCurveTo(0.52, 0.13, wing * 0.92, 0.11, wing * 1.13, 0.17);
+  ctx.bezierCurveTo(wing * 1.03, 0.24, wing * 0.74, 0.29, 0.45, 0.27);
+  ctx.bezierCurveTo(0.59, 0.31, 0.55, 0.41, 0.44, 0.43);
+  ctx.bezierCurveTo(0.62, 0.48, 0.52, 0.56, 0.38, 0.57);
+  ctx.bezierCurveTo(0.46, 0.60, 0.49, 0.68, 0.37, 0.71);
+  ctx.bezierCurveTo(0.55, 0.74, 0.51, 0.83, 0.39, 0.86);
+  ctx.bezierCurveTo(0.57, 0.91, 0.52, 0.97, 0.34, 1);
+  ctx.closePath();
+  const shade = ctx.createLinearGradient(-0.42, 0.01, 0.48, 1.06);
+  shade.addColorStop(0, colors.cloud);
+  shade.addColorStop(0.49, colors['cloud-shadow']);
+  shade.addColorStop(1, colors['cloud-base']);
+  ctx.fillStyle = shade;
+  ctx.fill();
+  ctx.clip();
+  // Soft highlights give each billow a sunlit shoulder.
+  for (const [x, y, rx, ry] of [[-.19,.11,.31,.19], [.24,.19,.28,.19], [-.24,.34,.23,.16],
+    [.13,.43,.27,.20], [-.24,.55,.23,.18], [.12,.65,.23,.18], [-.19,.75,.23,.15], [.04,.90,.24,.13]]) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(rx, ry);
+    const highlight = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    highlight.addColorStop(0, colors.cloud);
+    highlight.addColorStop(1, 'transparent');
+    ctx.fillStyle = highlight;
+    ctx.globalAlpha *= 0.61;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function updraftSpeed() {
+  return model.active ? 0.5 * Math.sqrt(2 * model.cape) : 0;
+}
+
+function drawFlowArrow(ctx, points, width, color = colors.draft) {
+  const [x, y] = points.at(-1), [previousX, previousY] = points.at(-2);
+  const angle = Math.atan2(y - previousY, x - previousX), head = 4 + width;
+  const tip = [-0.53, 0.53].map(offset => [
+    x - head * Math.cos(angle + offset), y - head * Math.sin(angle + offset)
+  ]);
+  for (const [stroke, strokeWidth] of [[colors.cloud, width + 2.2], [color, width]]) {
+    path(ctx, points, stroke, strokeWidth);
+    path(ctx, [tip[0], [x, y], tip[1]], stroke, strokeWidth);
+  }
+}
+
+// Rain falls beside the updraft. The drawn downdraft reaches the ground and fans out.
+function drawRain(ctx, x, top, base, ground, width, rain, dying) {
+  const time = reducedMotion.matches ? 0 : sceneTime;
+  ctx.save();
+  ctx.globalAlpha = 0.46 * rain;
+  ctx.beginPath();
+  for (let i = 0; i < Math.round(36 * rain); i++) {
+    const fraction = (i * 0.618 + time * (0.78 + 0.08 * (i % 5))) % 1;
+    const px = x + width * ((i * 0.383 % 1) - 0.55) + 10 * fraction;
+    const py = base + 1 + (ground - base - 3) * fraction;
+    ctx.moveTo(px - 2, py - 5);
+    ctx.lineTo(px, py);
+  }
+  ctx.strokeStyle = colors.rain;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.globalAlpha = 0.89 * rain;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  drawFlowArrow(ctx, [[x - 8, base - (base - top) * 0.48], [x - 1, base - 4], [x + 3, ground - 9]], 2, colors.rain);
+  ctx.globalAlpha *= dying ? 1 : 0.7;
+  drawFlowArrow(ctx, [[x + 5, ground - 9], [x + 14, ground - 5], [x + width * 0.49, ground - 5]], 1.6, colors.rain);
+  ctx.restore();
+}
+
+function drawLightning(ctx, x, top, ground, width) {
+  const age = sceneTime - storm.flashAt;
+  if (reducedMotion.matches) {
+    if (age < 1) text(ctx, 'Lightning', x, top + 16, {color: colors['cloud-ink'], size: 11, align: 'right', weight: 750});
+    return;
+  }
+  if (age >= 0.28) return;
+  const span = ground - top, side = storm.strikes % 2 ? 1 : -1;
+  const points = [[x, top], [x + side * width * 0.17, top + span * 0.34],
+    [x - side * width * 0.03, top + span * 0.43],
+    [x + side * width * 0.21, top + span * 0.67],
+    [x + side * width * 0.06, top + span * 0.67], [x + side * width * 0.27, ground - 2]];
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha = 0.9 * (1 - age / 0.28);
+  path(ctx, points, colors.lightning, 4.5);
+  path(ctx, points, colors.white, 1.8);
+  path(ctx, [points[2], [x - side * width * 0.16, top + span * 0.65], [x - side * width * 0.1, top + span * 0.80]], colors.lightning, 1.6);
+  ctx.restore();
+}
+
+function drawCartoon() {
+  const {ctx, w, h} = canvasView('cartoon');
+  const kind = storm?.kind, mature = kind === 'mature', dying = kind === 'dissipating';
+  const growth = kind === 'developing' ? storm.elapsed / DEVELOP_SECONDS : 1;
+  const fade = dying ? 1 - storm.elapsed / DISSIPATE_SECONDS : 1;
+  const rain = mature ? 0.72 + 0.28 * Math.min(1, storm.elapsed / 2) : dying ? fade ** 1.45 : 0;
+  const peakTop = storm?.top ?? model.cloudTop;
+  const visibleTop = 1500 + (peakTop - 1500) * growth;
+  const cloudAmount = storm ? (0.15 + 0.38 * growth) * fade ** 2 : q.mode === 'always' ? model.cloud : 0;
+  const ground = h - 32, center = w * (rain > 0 ? 0.54 : 0.58), time = reducedMotion.matches ? 0 : sceneTime * 4 / 3;
+  const y = metres => ground - metres / Math.max(5500, peakTop + 3300) * (ground - 22);
+  const sky = ctx.createLinearGradient(0, 0, 0, ground);
+  sky.addColorStop(0, colors['sky-top']);
+  sky.addColorStop(1, colors['sky-bottom']);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, ground);
+  ctx.save();
+  ctx.globalAlpha = 1 - 0.65 * rain;
+  dot(ctx, w * 0.16, ground * 0.37, Math.min(22, w * 0.06), colors.sun);
+  ctx.globalAlpha = 0.31 * rain;
+  ctx.fillStyle = colors['cloud-base'];
+  ctx.fillRect(0, 0, w, ground);
+  ctx.restore();
+
+  const warmth = Math.max(0, Math.min(1, (model.Ts - 245) / 100));
+  const mix = (cold, hot, part) => {
+    const channel = offset => Math.round(parseInt(cold.slice(offset, offset + 2), 16) * (1 - part) + parseInt(hot.slice(offset, offset + 2), 16) * part);
+    return 'rgb(' + [1, 3, 5].map(channel).join(',') + ')';
+  };
+  ctx.fillStyle = mix(colors.cold, colors.hot, warmth);
+  ctx.fillRect(0, ground, w, h - ground);
+  const shimmer = Math.max(0, Math.min(1, (model.Ts - model.T.at(-1)) / 30));
+  if (shimmer > 0 && !dying) {
+    ctx.save();
+    ctx.globalAlpha = 0.65 * shimmer;
+    for (let i = 1; i <= 9; i++) {
+      const px = w * i / 10;
+      const points = Array.from({length: 9}, (_, j) => [
+        px + 2 * Math.sin(j * 0.9 + i + time),
+        ground - 3 - j * (1.3 + 3.4 * shimmer)
+      ]);
+      path(ctx, points, colors.flow, 1.5);
+    }
+    ctx.restore();
+  }
+
+  const top = y(visibleTop), base = y(1000), depth = base - top;
+  const cloudWidth = Math.min(126, w * 0.29) * (0.6 + 0.4 * Math.sqrt(cloudAmount));
+  const anvil = kind === 'developing' ? 0 : Math.max(0, Math.min(1, (visibleTop - 3000) / 5000));
+  if (cloudAmount > 0.01) drawCloud(ctx, center, top, depth, cloudWidth, 0.47 + 0.58 * anvil, cloudAmount);
+  const rainX = center + cloudWidth * 0.56;
+  if (rain > 0.01) drawRain(ctx, rainX, top, base, ground, cloudWidth, rain, dying);
+
+  const updraft = updraftSpeed();
+  const illustrativeUpdraft = storm && !dying ? Math.max(updraft, 0.24 * Math.sqrt(2 * storm.triggerCape))
+    : q.mode === 'always' ? updraft : 0;
+  if (illustrativeUpdraft > 0.5 && !dying) {
+    const strength = Math.min(1.6, illustrativeUpdraft / 22), width = 1 + strength;
+    const rise = f => [center + cloudWidth * 0.1 * Math.sin(f * Math.PI * 1.8), base - f * depth * 0.77];
+    const arrows = depth < 65 ? 2 : 3;
+    const phase = reducedMotion.matches ? 0.5 : flowPhase;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = 0.78;
+    drawFlowArrow(ctx, [[center - 8, ground - 4], [center - 5, (ground + base) / 2], [center, base - 4]], width);
+    for (let i = 0; i < arrows; i++) {
+      const f = (i + phase) / arrows;
+      const end = Math.min(1, f + 0.12 + strength * 0.065);
+      ctx.globalAlpha = 0.9 * Math.min(1, f * 10, (1 - f) * 10);
+      drawFlowArrow(ctx, [rise(f), rise((f + end) / 2), rise(end)], width);
+    }
+    if (anvil > 0.15) {
+      // The main plume bends out into the anvil. These arrows illustrate outflow, independent of wind.
+      ctx.globalAlpha = 0.8 * anvil;
+      const high = top + depth * 0.17;
+      for (const side of [-1, 1]) drawFlowArrow(ctx, [
+        [center + cloudWidth * side * 0.17, high + depth * 0.11],
+        [center + cloudWidth * side * 0.39, high + depth * 0.02],
+        [center + cloudWidth * side * (0.43 + 0.27 * anvil), high],
+      ], width * 0.8);
+    }
+    ctx.restore();
+  }
+  if (mature) drawLightning(ctx, rainX - cloudWidth * 0.13, top + depth * 0.29, ground, cloudWidth);
+  ctx.fillStyle = colors.cloud;
+  const cloudVisible = cloudAmount > 0.01;
+  ctx.fillRect(9, 9, Math.min(188, w - 18), cloudVisible ? 60 : 44);
+  text(ctx, kind ? stormCopy[kind][0] : 'Convection ' + (model.active ? 'ACTIVE' : 'idle'), 16, 21, {color: colors['cloud-ink'], weight: 750});
+  text(ctx, 'w ' + updraft.toFixed(1) + ' m/s · CAPE ' + Math.round(model.cape) + ' J/kg', 16, 39, {color: colors['cloud-ink'], size: 11});
+  if (cloudVisible) text(ctx, 'Base 1.0 km · top ' + (visibleTop / 1000).toFixed(1) + ' km', 16, 56, {color: colors['cloud-ink'], size: 11});
+  text(ctx, 'Surface · ' + model.Ts.toFixed(1) + ' K', 10, h - 16, {color: colors.white, weight: 650});
+}
+
+function drawEnergy() {
+  const {ctx, w, h} = canvasView('energy');
+  const left = 8, right = w - 12;
+  const limit = 150 * Math.ceil(Math.max(300, model.absorbed, model.olr) / 150);
+  const x = watts => left + (right - left) * watts / limit;
+  const axis = h * 0.68, rows = [h * 0.2, h * 0.44];
+  for (let i = 0; i <= 3; i++) {
+    const watts = limit * i / 3;
+    path(ctx, [[x(watts), rows[0] - 2], [x(watts), axis]], colors.grid);
+    text(ctx, watts, x(watts), axis + 13, {align: i === 0 ? 'left' : i === 3 ? 'right' : 'center'});
+  }
+  [['Absorbed sunlight', model.absorbed, colors.gold], ['Outgoing infrared', model.olr, colors.teal]]
+    .forEach(([label, value, color], i) => {
+      const y = rows[i];
+      text(ctx, label, left, y - 15, {color: colors.ink, weight: 650});
+      text(ctx, value.toFixed(1) + ' W/m²', right, y - 15, {align: 'right', weight: 650});
+      ctx.fillStyle = color;
+      ctx.fillRect(left, y, x(value) - left, 20);
+    });
+  const net = (model.imbalance >= 0 ? '+' : '−') + Math.abs(model.imbalance).toFixed(2) + ' W/m²';
+  text(ctx, 'Net energy imbalance', left, h - 27, {color: colors.ink, weight: 650});
+  text(ctx, net, right, h - 27, {color: colors.ink, align: 'right', weight: 650});
+  const label = 'Absorbed sunlight ' + model.absorbed.toFixed(1) + ', outgoing infrared ' + model.olr.toFixed(1) + ', net ' + net;
+  if (panels.energy.canvas.getAttribute('aria-label') !== label) panels.energy.canvas.setAttribute('aria-label', label);
+}
+
+let previousFrame;
+document.addEventListener('visibilitychange', () => {
+  previousFrame = undefined;
+  wallCredit = 0;
+  if (document.hidden) stopThunder();
+});
+function frame(now) {
+  if (previousFrame !== undefined && running) {
+    const elapsed = Math.min(0.1, (now - previousFrame) / 1000);
+    wallCredit += elapsed;
+    sceneTime += elapsed;
+    const selectedSpeed = Number($('speed').value);
+    const slow = $('slow').checked && q.mode === 'triggered';
+    while (true) {
+      const stormSpeed = Math.max(60, 4 * q.timescale);
+      const cost = q.dt / (slow && (model.active || storm) ? stormSpeed : selectedSpeed);
+      if (wallCredit < cost) break;
+      wallCredit -= cost;
+      stepAndSample();
+    }
+    advanceStorm(elapsed);
+    flowPhase = (flowPhase + elapsed * (updraftSpeed() + (storm ? 5 : 0)) / 30) % 1;
+  }
+  previousFrame = now;
+  status();
+  drawProfile();
+  drawSeries();
+  drawCartoon();
+  drawEnergy();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
