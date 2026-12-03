@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marysville Fire Resolution Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: a lab bench for first-year natural hazards students
+   IDEA the roadside fire danger rating sign beside two field maps of the same valley
+   PICTURE two Marysville grids burning side by side, 20x20 against 100x100
+   COLOUR white ground, charcoal ink, eucalypt green maps, ember orange accent, the six FDR sign bands
+   TYPE Barlow Condensed (road-sign lettering) + Barlow
+   LAYOUT laptop: maps (two columns) left, sign and sliders right; phone: title, maps, playback, sign, sliders */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131110);--ink:light-dark(#1d1b19,#efeae4);--mute:light-dark(#5c5751,#aaa39b);--panel:light-dark(#f3f1ed,#1d1a18);--line:light-dark(#dcd6ce,#38322e);--ember:#e8590c;--emberInk:light-dark(#b4400a,#ff8a3d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(32px,4.4vw,48px);text-wrap:balance;max-width:20ch}
+h2{font-size:26px;margin-bottom:8px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.top{padding-bottom:12px;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 32px}
+.top p{margin:6px 0 0;color:var(--mute);max-width:62ch}
+.lab{display:grid;gap:24px;padding:8px max(4vw,16px) 32px;max-width:1400px}
+@media(min-width:1000px){.lab{grid-template-columns:minmax(0,1fr) 340px}}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,1.5vw,18px)}
+figure{margin:0}
+figcaption{font-family:"Barlow Condensed",sans-serif;font-size:20px;font-weight:600;margin-bottom:6px;display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}
+figcaption span{font-family:Barlow,sans-serif;font-size:14px;font-weight:500;color:var(--mute)}
+canvas{display:block;width:100%;aspect-ratio:1;border-radius:6px;cursor:crosshair;background:#2b3a29;touch-action:manipulation}
+.stats{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:10px 0 0;font-size:15px}
+.stats dt{color:var(--mute)}
+.stats dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+@media(max-width:600px){.stats{grid-template-columns:minmax(0,1fr);font-size:14px}.stats dd{text-align:left;margin-bottom:4px}}
+.play{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:16px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.play input{flex:1 1 160px}
+.clock{font-family:"Barlow Condensed",sans-serif;font-size:24px;font-weight:700;min-width:5.5em;white-space:nowrap;font-variant-numeric:tabular-nums}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ember)}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--ember);outline-offset:2px}
+button.go{background:var(--ember);border-color:var(--ember);color:#fff}
+.cmp{margin:12px 0 0;font-size:17px;max-width:70ch}
+.cmp b{color:var(--emberInk)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:14px;color:var(--mute)}
+.legend i{display:inline-block;width:13px;height:13px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+.ctl{display:grid;gap:18px;align-content:start}
+@media(min-width:600px) and (max-width:999px){.ctl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.sign{background:#1f1d1b;color:#fff;border-radius:10px;padding:16px 16px 14px}
+.sign svg{display:block;width:100%;max-width:260px;margin:0 auto}
+.sign .rt{text-align:center;margin-top:4px}
+.sign .num{font-family:"Barlow Condensed",sans-serif;font-size:56px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.sign .lbl{display:block;font-size:14px;color:#cfc8bf}
+.sign .rate{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:4px;font-family:"Barlow Condensed",sans-serif;font-size:22px;font-weight:700}
+.sum{font-size:14px;color:#d9d2c9;margin:12px 0 0;line-height:1.5;overflow-wrap:anywhere}
+.sum b{color:#fff}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+.presets button{flex:1 1 140px}
+.presets button[aria-pressed=true]{border-color:var(--ember);box-shadow:inset 0 0 0 1px var(--ember)}
+.sl{display:grid;gap:4px}
+.sl label{display:flex;justify-content:space-between;gap:8px;font-weight:500}
+.sl output{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#sliders{display:grid;gap:12px}
+input[type=range]{width:100%;height:32px;accent-color:var(--ember);margin:0}
+.notes{background:var(--panel);border-top:1px solid var(--line);display:grid;gap:28px}
+@media(min-width:900px){.notes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.notes p,.notes li{font-size:16px;max-width:68ch}
+.notes ol{padding-left:20px;margin:0}
+.notes li{margin-bottom:8px}
+.eq{font-family:"Barlow Condensed",sans-serif;font-size:19px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;overflow-x:auto;white-space:nowrap}
+.src{font-size:14px;color:var(--mute)}
+.src a{color:var(--emberInk)}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div>
+    <h1>Fire spread on a grid: does resolution matter?</h1>
+    <p>The same 10 km × 10 km of country around Marysville, Victoria, modelled twice with the McArthur forest fire danger index. Move a slider and both fires are recalculated. Click either map to move the ignition point.</p>
+  </div>
+</header>
+
+<main class="lab">
+  <section aria-label="Simulation">
+    <div class="pair">
+      <figure>
+        <figcaption>20 × 20 grid <span>400 cells, 500 m wide</span></figcaption>
+        <canvas id="cv20" tabindex="0" aria-label="Coarse 20 by 20 fire map"></canvas>
+        <dl class="stats" id="st20"></dl>
+      </figure>
+      <figure>
+        <figcaption>100 × 100 grid <span>10,000 cells, 100 m wide</span></figcaption>
+        <canvas id="cv100" tabindex="0" aria-label="Fine 100 by 100 fire map"></canvas>
+        <dl class="stats" id="st100"></dl>
+      </figure>
+    </div>
+    <div class="play">
+      <button id="run" class="go">Pause</button>
+      <span class="clock" id="clock">0 h 00</span>
+      <input type="range" id="time" min="0" max="6" step="0.02" value="0" aria-label="Time since ignition">
+      <button id="reset">Reset</button>
+    </div>
+    <p class="cmp" id="cmp"></p>
+    <div class="legend">
+      <span><i style="background:#3f6b3a"></i>Forest</span>
+      <span><i style="background:#c9b56a"></i>Pasture</span>
+      <span><i style="background:#b9ab99"></i>Township</span>
+      <span><i style="background:#3b7fb8"></i>Steavenson River</span>
+      <span><i style="background:#f07a1a"></i>Burning</span>
+      <span><i style="background:#2a2523"></i>Burnt</span>
+      <span>Arrow shows wind direction. North is up.</span>
+    </div>
+  </section>
+
+  <aside class="ctl" aria-label="Weather and fuel">
+    <div class="sign">
+      <svg viewBox="0 0 200 108" aria-hidden="true"><g id="arcs"></g><line id="needle" x1="100" y1="100" x2="18" y2="100" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="100" cy="100" r="8" fill="#fff"/></svg>
+      <div class="rt"><span class="num" id="ffdi">0</span><span class="lbl">Forest fire danger index</span><span class="rate" id="rate">High</span></div>
+      <p class="sum" id="sum"></p>
+    </div>
+    <div>
+      <div class="presets">
+        <button id="p-feb2" aria-pressed="true">2 Feb 2009</button>
+        <button id="p-feb7" aria-pressed="false">7 Feb 2009, afternoon</button>
+      </div>
+      <div id="sliders" style="margin-top:16px"></div>
+    </div>
+  </aside>
+</main>
+
+<section class="band notes">
+  <div>
+    <h2>How the model works</h2>
+    <p>Each cell gets a fire danger index from the weather (McArthur Mk5, as written by Noble et al. 1980):</p>
+    <p class="eq">FFDI = 2 exp(−0.45 + 0.987 ln D − 0.0345 H + 0.0338 T + 0.0234 V)</p>
+    <p>The head fire rate of spread on flat ground is</p>
+    <p class="eq">R = 0.0012 × FFDI × W  (km/h)</p>
+    <p>Spread is fastest downwind and slowest into the wind. The fire's oval gets longer as wind increases. Spread roughly doubles for every 10° of upslope and halves for every 10° downhill. The model then works out the earliest time the fire can reach every cell, stepping to 16 nearby cells (sides, diagonals and chess-knight moves). Rivers do not burn. Pasture and township use the same equation with lighter fuel (6 and 8 t/ha).</p>
+  </div>
+  <div>
+    <h2>Things to try</h2>
+    <ol>
+      <li>Run the defaults. Where does the Steavenson River stop the fire on the 100 m grid? Can you see the river at all on the 500 m grid?</li>
+      <li>Click right next to the township. Which grid gives a believable arrival time, and why?</li>
+      <li>Lower humidity from 30% to 10%, then put it back and raise the wind from 20 to 40 km/h. Which change matters more for FFDI?</li>
+      <li>Load the 7 February preset. The model gives about 10 km/h, close to the roughly 12 km/h observed for the Murrindindi fire. What does the model still leave out?</li>
+      <li>Look at the fire's shape on each grid. Why does the coarse fire look like a polygon made of blocks?</li>
+    </ol>
+  </div>
+  <div>
+    <h2>Defaults and limits</h2>
+    <p>The defaults approximate Monday 2 February 2009, five days before Black Saturday. It was a short, cooler and more humid break in the heatwave, but the bush was already very dry. By 7 February the drought factor was 9.5 or more across most of Victoria, and mountain forests held about 45 t/ha of fuel. The temperature, humidity and wind used here are estimates for that day, not Marysville station readings.</p>
+    <p>The terrain and land cover are stylised. They are modelled on the real layout (the township in the Steavenson valley, with ground rising east towards Lake Mountain), not taken from a digital elevation model. The model has no ember spotting (Black Saturday fires spotted up to 15 km ahead), no wind change, and the weather is the same everywhere on the map.</p>
+    <p class="src">Sources: <a href="https://vnpa.org.au/wp-content/uploads/2017/02/Victorian-2009-February-Fires.pdf">Victorian 2009 February Fires report (VNPA)</a>; <a href="https://media.bom.gov.au/social/blog/2025/remembering-black-saturday-the-extraordinary-weather-behind-victorias-2009-bushfires/">Bureau of Meteorology, Remembering Black Saturday</a>; Noble, Bary &amp; Gill (1980) Australian Journal of Ecology 5, 201–203.</p>
+  </div>
+</section>
+
+<script>
+{
+const KM = 10;
+const $ = id => document.getElementById(id);
+const PRESETS = {
+  feb2: {T: 30, H: 30, V: 20, D: 9, W: 45, dir: 180, ig: {x: 4.4, y: 2.0}},
+  feb7: {T: 45, H: 5, V: 60, D: 10, W: 45, dir: 330, ig: {x: 2.0, y: 8.6}}
+};
+const P = {dur: 8};
+let ig;
+const load = id => { const q = PRESETS[id]; for (const k in q) if (k !== 'ig') P[k] = q[k]; ig = Object.assign({}, q.ig); };
+load('feb2');
+const SL = [
+  ['T', 'Air temperature', 0, 48, 1, '°C'],
+  ['H', 'Relative humidity', 2, 100, 1, '%'],
+  ['V', 'Wind speed at 10 m', 0, 90, 1, 'km/h'],
+  ['dir', 'Wind from', 0, 355, 5, ''],
+  ['D', 'Drought factor', 0, 10, 0.5, ''],
+  ['W', 'Forest fuel load', 5, 60, 1, 't/ha'],
+  ['dur', 'Simulation length', 1, 12, 0.5, 'h']
+];
+const BANDS = [
+  [0, 12, 'Low–moderate', '#5aa845', '#fff'],
+  [12, 25, 'High', '#2f86c9', '#fff'],
+  [25, 50, 'Very high', '#f2c418', '#1d1b19'],
+  [50, 75, 'Severe', '#f08a24', '#1d1b19'],
+  [75, 100, 'Extreme', '#d7261e', '#fff'],
+  [100, 150, 'Catastrophic (Code Red)', '#6e0a0a', '#fff']
+];
+const PTS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const compass = d => PTS[Math.round(d / 22.5) % 16];
+const ffdi = p => p.D <= 0 ? 0 : 2 * Math.exp(-0.45 + 0.987 * Math.log(p.D) - 0.0345 * p.H + 0.0338 * p.T + 0.0234 * p.V);
+const band = f => BANDS.find(b => f < b[1]) || BANDS[5];
+const fmtH = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+
+/* ---------- landscape ---------- */
+function mkNoise(G, seed) {
+  let s = seed; const a = [];
+  for (let i = 0; i < (G + 1) * (G + 1); i++) { s = s * 16807 % 2147483647; a.push(s / 2147483647); }
+  return (x, y) => {
+    const gx = x / KM * G, gy = y / KM * G;
+    const i = Math.min(G - 1, Math.floor(gx)), j = Math.min(G - 1, Math.floor(gy));
+    let fx = gx - i, fy = gy - j;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    const v = (ii, jj) => a[jj * (G + 1) + ii];
+    return (v(i, j) * (1 - fx) + v(i + 1, j) * fx) * (1 - fy) + (v(i, j + 1) * (1 - fx) + v(i + 1, j + 1) * fx) * fy;
+  };
+}
+const RIVER = [[6.9,1.5],[6.1,3.2],[5.5,4.2],[5.25,5.0],[4.9,6.3],[4.1,7.6],[3.4,8.8],[3.0,10.3]];
+function dSeg(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  let t = ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy);
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+const dRiver = (x, y) => { let d = 1e9; for (let i = 0; i < RIVER.length - 1; i++) d = Math.min(d, dSeg(x, y, ...RIVER[i], ...RIVER[i + 1])); return d; };
+const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const gau = (x, y, a, b, s) => Math.exp(-((x - a) ** 2 + (y - b) ** 2) / (2 * s * s));
+const MV = {x: 4.85, y: 5.0, rx: 0.85, ry: 0.55}, NB = {x: 1.1, y: 2.4, r: 0.3};
+const TOWN = {x: 4.8, y: 5.0};
+
+function makeFine() {
+  const n = 100, cs = 0.1, e = new Float32Array(n * n), f = new Uint8Array(n * n);
+  const n1 = mkNoise(10, 12345), n2 = mkNoise(25, 67890), n3 = mkNoise(14, 24680);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    const k = r * n + c, x = (c + 0.5) * cs, y = KM - (r + 0.5) * cs, dr = dRiver(x, y);
+    const z = 380 + 760 * ss(5.5, 10.4, x) + 380 * gau(x, y, 1.8, 8.7, 1.7) + 460 * gau(x, y, 6, 1.1, 1.5)
+      + 240 * gau(x, y, 8.6, 8.8, 1.4) + 160 * (n1(x, y) - 0.5) + 70 * (n2(x, y) - 0.5) - 150 * Math.exp(-((dr / 0.7) ** 2));
+    e[k] = z;
+    let fu = 1;
+    if ((y > 5.6 && dr < 1.2 && z < 560) || Math.hypot(x - NB.x, y - NB.y) < 0.9 || (n3(x, y) > 0.74 && z < 650)) fu = 2;
+    if (((x - MV.x) / MV.rx) ** 2 + ((y - MV.y) / MV.ry) ** 2 < 1 || Math.hypot(x - NB.x, y - NB.y) < NB.r) fu = 3;
+    if (dr < 0.075) fu = 0;
+    f[k] = fu;
+  }
+  return {n, cs, e, f};
+}
+function makeCoarse(F, b) {
+  const n = F.n / b, e = new Float32Array(n * n), f = new Uint8Array(n * n);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    let sum = 0; const cnt = [0, 0, 0, 0];
+    for (let i = 0; i < b; i++) for (let j = 0; j < b; j++) { const k = (r * b + i) * F.n + c * b + j; sum += F.e[k]; cnt[F.f[k]]++; }
+    e[r * n + c] = sum / (b * b);
+    let best = 1; for (const q of [1, 2, 3, 0]) if (cnt[q] > cnt[best]) best = q;
+    f[r * n + c] = best;
+  }
+  return {n, cs: F.cs * b, e, f};
+}
+function finish(g, id) {
+  const n = g.n, sh = new Float32Array(n * n), m = g.cs * 1000;
+  const at = (r, c) => g.e[Math.max(0, Math.min(n - 1, r)) * n + Math.max(0, Math.min(n - 1, c))];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    const zx = (at(r, c + 1) - at(r, c - 1)) / (2 * m), zy = (at(r - 1, c) - at(r + 1, c)) / (2 * m);
+    const L = Math.hypot(zx, zy, 1), dot = (0.5 * zx - 0.5 * zy + 0.7071) / L;
+    sh[r * n + c] = Math.max(0.45, Math.min(1.2, 0.3 + 0.95 * dot));
+  }
+  g.sh = sh; g.arr = new Float64Array(n * n).fill(Infinity);
+  g.cv = $('cv' + id); g.st = $('st' + id);
+  g.off = document.createElement('canvas'); g.off.width = g.off.height = n;
+  g.octx = g.off.getContext('2d'); g.img = g.octx.createImageData(n, n);
+  return g;
+}
+const FINE = makeFine();
+const G = [finish(makeCoarse(FINE, 5), '20'), finish(FINE, '100')];
+
+/* ---------- fire spread: earliest arrival time on the grid ---------- */
+const NBR = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1],[-2,-1],[-2,1],[2,-1],[2,1],[-1,-2],[-1,2],[1,-2],[1,2]];
+function solve(g) {
+  const n = g.n, arr = g.arr; arr.fill(Infinity);
+  const R0 = 0.0012 * ffdi(P), Wc = [0, P.W, 6, 8];
+  const th = (P.dir + 180) * Math.PI / 180, wx = Math.sin(th), wy = Math.cos(th);
+  const LB = Math.min(1 + P.V / 25, 4), ecc = Math.sqrt(1 - 1 / (LB * LB));
+  const dirF = NBR.map(([dr, dc]) => { const cos = (dc * wx - dr * wy) / Math.hypot(dr, dc); return (1 - ecc) / (1 - ecc * cos); });
+  const c0 = Math.min(n - 1, Math.floor(ig.x / g.cs)), r0 = Math.min(n - 1, Math.floor((KM - ig.y) / g.cs)), s = r0 * n + c0;
+  if (R0 <= 0 || !g.f[s]) return;
+  const ht = [], hk = [];
+  const push = (t, k) => { ht.push(t); hk.push(k); let i = ht.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (ht[p] <= ht[i]) break; [ht[p], ht[i]] = [ht[i], ht[p]]; [hk[p], hk[i]] = [hk[i], hk[p]]; i = p; } };
+  const pop = () => {
+    const t = ht[0], k = hk[0], lt = ht.pop(), lk = hk.pop();
+    if (ht.length) { ht[0] = lt; hk[0] = lk; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < ht.length && ht[l] < ht[m]) m = l; if (r < ht.length && ht[r] < ht[m]) m = r; if (m === i) break; [ht[m], ht[i]] = [ht[i], ht[m]]; [hk[m], hk[i]] = [hk[i], hk[m]]; i = m; } }
+    return [t, k];
+  };
+  arr[s] = 0; push(0, s);
+  while (ht.length) {
+    const [t, k] = pop();
+    if (t > arr[k]) continue;
+    if (t > P.dur) break;
+    const r = (k / n) | 0, c = k % n, Wi = Wc[g.f[k]];
+    for (let d = 0; d < 16; d++) {
+      const rr = r + NBR[d][0], cc = c + NBR[d][1];
+      if (rr < 0 || cc < 0 || rr >= n || cc >= n) continue;
+      const j = rr * n + cc, fj = g.f[j];
+      if (!fj) continue;
+      const dr = NBR[d][0], dc = NBR[d][1];
+      if (d > 3 && d < 8 && !g.f[r * n + cc] && !g.f[rr * n + c]) continue;
+      if (d >= 8) { const a = Math.abs(dr) === 2 ? [(r + dr / 2) * n + c, (r + dr / 2) * n + cc] : [r * n + c + dc / 2, rr * n + c + dc / 2]; if (!g.f[a[0]] || !g.f[a[1]]) continue; }
+      const dist = g.cs * Math.hypot(dr, dc);
+      const deg = Math.atan2(g.e[j] - g.e[k], dist * 1000) * 57.2958;
+      const sf = Math.min(8, Math.max(0.25, Math.exp(0.069 * deg)));
+      const base = R0 * dirF[d] * sf;
+      const nt = t + dist * 0.5 * (1 / (base * Wi) + 1 / (base * Wc[fj]));
+      if (nt < arr[j]) { arr[j] = nt; push(nt, j); }
+    }
+  }
+}
+
+/* ---------- drawing ---------- */
+const COL = [[59,127,184],[63,107,58],[201,181,106],[185,171,153]];
+function draw(g, t) {
+  const cv = g.cv, w = cv.clientWidth; if (!w) return;
+  const dpr = window.devicePixelRatio || 1, S = Math.round(w * dpr);
+  if (cv.width !== S) { cv.width = cv.height = S; }
+  const n = g.n, d = g.img.data;
+  for (let k = 0; k < n * n; k++) {
+    const a = g.arr[k], o = k * 4; let rgb;
+    if (a <= t) {
+      const age = (t - a) / 0.4;
+      if (age < 1) rgb = [255, 214 - 125 * age, 92 - 80 * age];
+      else { const s = 0.75 + 0.25 * g.sh[k]; rgb = [42 * s, 37 * s, 35 * s]; }
+    } else { const b = COL[g.f[k]], s = g.f[k] ? g.sh[k] : 1; rgb = [b[0] * s, b[1] * s, b[2] * s]; }
+    d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = 255;
+  }
+  g.octx.putImageData(g.img, 0, 0);
+  const x = cv.getContext('2d');
+  x.imageSmoothingEnabled = false; x.drawImage(g.off, 0, 0, S, S);
+  const px = v => v / KM * S, py = v => (KM - v) / KM * S;
+  if (n <= 20) {
+    x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 1;
+    x.beginPath(); for (let i = 1; i < n; i++) { const p = Math.round(i * S / n) + 0.5; x.moveTo(p, 0); x.lineTo(p, S); x.moveTo(0, p); x.lineTo(S, p); } x.stroke();
+  }
+  const fs = Math.max(11 * dpr, S / 30);
+  x.font = '600 ' + fs + 'px Barlow, sans-serif'; x.lineJoin = 'round';
+  const label = (txt, lx, ly, al) => { x.textAlign = al || 'center'; x.lineWidth = 3.5 * dpr; x.strokeStyle = 'rgba(20,18,16,.75)'; x.strokeText(txt, px(lx), py(ly)); x.fillStyle = '#fff'; x.fillText(txt, px(lx), py(ly)); };
+  label('Marysville', MV.x, MV.y + 0.85);
+  if (w > 240) { label('Narbethong', NB.x + 0.1, NB.y + 0.6); label('Steavenson R.', 3.6, 7.15, 'right'); label('Lake Mountain →', 9.8, 3.6, 'right'); }
+  // scale bar
+  x.fillStyle = '#fff'; x.fillRect(px(0.4), py(0.45), px(2), 3 * dpr);
+  x.textAlign = 'left'; x.lineWidth = 3.5 * dpr; x.strokeText('2 km', px(0.4), py(0.65)); x.fillText('2 km', px(0.4), py(0.65));
+  // wind arrow
+  const th = (P.dir + 180) * Math.PI / 180, cx = S * 0.9, cy = S * 0.1, L = S * 0.055, ux = Math.sin(th), uy = -Math.cos(th);
+  x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.lineWidth = 3 * dpr;
+  x.beginPath(); x.moveTo(cx - ux * L, cy - uy * L); x.lineTo(cx + ux * L * 0.5, cy + uy * L * 0.5); x.stroke();
+  x.beginPath(); x.moveTo(cx + ux * L, cy + uy * L); x.lineTo(cx + ux * L * 0.35 - uy * L * 0.45, cy + uy * L * 0.35 + ux * L * 0.45); x.lineTo(cx + ux * L * 0.35 + uy * L * 0.45, cy + uy * L * 0.35 - ux * L * 0.45); x.closePath(); x.fill();
+  // ignition
+  x.beginPath(); x.arc(px(ig.x), py(ig.y), Math.max(5 * dpr, S / 70), 0, 7); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 2.5 * dpr; x.strokeStyle = '#e8590c'; x.stroke();
+}
+function townArrival(g) { const c = Math.floor(TOWN.x / g.cs), r = Math.floor((KM - TOWN.y) / g.cs); return g.arr[r * g.n + c]; }
+function burnt(g, t) { let c = 0; for (const a of g.arr) if (a <= t) c++; return c * g.cs * g.cs; }
+
+/* ---------- UI ---------- */
+let t = 0, playing = false, last = 0;
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('sliders').innerHTML = SL.map(([k, name, mn, mx, st]) =>
+  `<div class="sl"><label for="s-${k}"><span>${name}</span><output id="o-${k}"></output></label><input type="range" id="s-${k}" min="${mn}" max="${mx}" step="${st}"></div>`).join('');
+const arcPt = (r, a) => [100 + r * Math.cos(a * Math.PI / 180), 100 - r * Math.sin(a * Math.PI / 180)].map(v => v.toFixed(2)).join(' ');
+$('arcs').innerHTML = BANDS.map((b, i) => { const a0 = 180 - 30 * i, a1 = a0 - 30;
+  return `<path d="M${arcPt(92, a0)} A92 92 0 0 1 ${arcPt(92, a1)} L${arcPt(56, a1)} A56 56 0 0 0 ${arcPt(56, a0)}Z" fill="${b[3]}" stroke="#1f1d1b" stroke-width="2"/>`; }).join('');
+
+function syncSliders() {
+  for (const [k, , , , , u] of SL) {
+    $('s-' + k).value = P[k];
+    $('o-' + k).textContent = k === 'dir' ? compass(P[k]) + ' (' + P[k] + '°)' : (k === 'D' ? P[k].toFixed(1) : P[k]) + (u ? ' ' + u : '');
+  }
+  const f = ffdi(P), b = band(f), R = 0.0012 * f * P.W;
+  $('ffdi').textContent = f < 10 ? f.toFixed(1) : Math.round(f);
+  $('rate').textContent = b[2]; $('rate').style.background = b[3]; $('rate').style.color = b[4];
+  const i = BANDS.indexOf(b), frac = Math.min(1, (Math.min(f, 150) - b[0]) / (b[1] - b[0]));
+  const a = (180 - 30 * (i + frac)) * Math.PI / 180;
+  $('needle').setAttribute('x2', (100 + 82 * Math.cos(a)).toFixed(1)); $('needle').setAttribute('y2', (100 - 82 * Math.sin(a)).toFixed(1));
+  $('sum').innerHTML = `FFDI = 2 exp(−0.45 + 0.987 ln ${P.D.toFixed(1)} − 0.0345×${P.H} + 0.0338×${P.T} + 0.0234×${P.V}) = <b>${f.toFixed(1)}</b><br>Head fire on flat forest: R = 0.0012 × ${f.toFixed(1)} × ${P.W} = <b>${R.toFixed(2)} km/h</b>`;
+  $('time').max = P.dur;
+  for (const [id, p] of Object.entries(PRESETS)) $('p-' + id).setAttribute('aria-pressed', Object.keys(p).every(k => k === 'ig' || p[k] === P[k]));
+}
+function view() {
+  G.forEach(g => draw(g, t));
+  $('time').value = t; $('clock').textContent = fmtH(t);
+  const res = G.map(g => {
+    const area = burnt(g, t), ta = townArrival(g);
+    const town = ta <= t ? fmtH(ta) : (ta <= P.dur ? 'not yet' : 'not in ' + P.dur + ' h');
+    g.st.innerHTML = `<dt>Burnt area</dt><dd>${area.toFixed(1)} km²</dd><dt>Fire reaches Marysville</dt><dd>${town}</dd>`;
+    return {area, ta};
+  });
+  const [c, f] = res;
+  let s = '';
+  if (f.area > 0 || c.area > 0) {
+    const diff = f.area > 0 ? Math.round((c.area / f.area - 1) * 100) : null;
+    s = `After ${fmtH(t)} the 20 × 20 grid has burnt <b>${c.area.toFixed(1)} km²</b> and the 100 × 100 grid <b>${f.area.toFixed(1)} km²</b>`;
+    s += diff === null ? '.' : diff === 0 ? ', the same area.' : `, ${Math.abs(diff)}% ${diff > 0 ? 'more' : 'less'} on the coarse grid.`;
+    if (c.ta <= P.dur && f.ta <= P.dur) { const dm = Math.round(Math.abs(c.ta - f.ta) * 60); s += ` Their arrival times at Marysville differ by ${dm} min.`; }
+    else if ((c.ta <= P.dur) !== (f.ta <= P.dur)) s += ` Only the ${c.ta <= P.dur ? 'coarse' : 'fine'} grid's fire reaches Marysville within ${P.dur} h.`;
+  } else s = 'The ignition point is on water, or the fire danger index is zero, so nothing burns.';
+  $('cmp').innerHTML = s;
+}
+function recompute() { G.forEach(solve); t = Math.min(t, P.dur); view(); }
+function frame(ts) {
+  if (!playing) return;
+  t = Math.min(P.dur, t + (ts - last) / 1000 * P.dur / 8); last = ts;
+  view();
+  if (t >= P.dur) stop(); else requestAnimationFrame(frame);
+}
+function play() { if (t >= P.dur) t = 0; if (RM) { t = P.dur; view(); return; } playing = true; last = performance.now(); $('run').textContent = 'Pause'; requestAnimationFrame(frame); }
+function stop() { playing = false; $('run').textContent = t >= P.dur ? 'Run again' : 'Run'; }
+function restart() { t = 0; recompute(); play(); }
+
+for (const [k] of SL) $('s-' + k).addEventListener('input', e => { P[k] = +e.target.value; syncSliders(); recompute(); });
+$('run').addEventListener('click', () => playing ? stop() : play());
+$('time').addEventListener('input', e => { stop(); t = +e.target.value; view(); $('run').textContent = 'Run'; });
+$('reset').addEventListener('click', () => { load('feb2'); P.dur = 8; syncSliders(); restart(); });
+for (const id of Object.keys(PRESETS)) $('p-' + id).addEventListener('click', () => { load(id); syncSliders(); restart(); });
+G.forEach(g => g.cv.addEventListener('click', e => {
+  const r = g.cv.getBoundingClientRect();
+  ig = {x: Math.max(0.01, Math.min(9.99, (e.clientX - r.left) / r.width * KM)), y: Math.max(0.01, Math.min(9.99, KM - (e.clientY - r.top) / r.height * KM))};
+  restart();
+}));
+const ro = new ResizeObserver(() => view());
+G.forEach(g => ro.observe(g.cv));
+syncSliders(); restart();
+}
+</script>
+</body>
+</html>
