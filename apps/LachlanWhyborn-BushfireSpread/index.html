@@ -1,0 +1,2530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bushfire spread simulator</title>
+<meta name="author" content="Lachlan Whyborn">
+<meta name="description" content="Paint a landscape of grass, woodland, roads, water and hills, set the wind, fuel and moisture, light a fire and watch it spread using Australian empirical fire-behaviour models.">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 13px; color: #1d232a; background: #eef0f2;
+  }
+  #app { display: flex; height: 100vh; }
+  #map-area { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 10px 12px; gap: 6px; }
+  #map-header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  #map-header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  #sim-clock { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 15px; }
+  #run-indicator { font-size: 12px; color: #6b7480; }
+  #canvas-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  #map-canvas { image-rendering: pixelated; box-shadow: 0 1px 4px rgba(0,0,0,.25); background: #ccc; touch-action: none; }
+  #status-bar {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 12px;
+    min-height: 18px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; min-height: 22px; font-size: 12px; }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { display: inline-block; width: 13px; height: 13px; border-radius: 2px; border: 1px solid rgba(0,0,0,.25); vertical-align: -2px; }
+  .legend-bar { width: 220px; height: 12px; border-radius: 2px; border: 1px solid rgba(0,0,0,.25); }
+
+  #sidebar { width: 370px; flex: none; overflow-y: auto; background: #fbfbfc; border-left: 1px solid #d5d9de; padding: 8px 12px 30px; }
+  .panel { border-bottom: 1px solid #e2e5e9; padding: 8px 0 10px; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #5a6470; margin: 2px 0 8px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0; }
+  label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+  label.inline { display: inline-flex; }
+  input[type=number] { width: 70px; padding: 2px 4px; font: inherit; }
+  input[type=range] { flex: 1; min-width: 80px; }
+  select { font: inherit; padding: 2px; }
+  button {
+    font: inherit; padding: 4px 9px; border: 1px solid #b9c0c8; background: #fff; border-radius: 5px; cursor: pointer;
+  }
+  button:hover { background: #f0f3f6; }
+  button.primary { background: #c2410c; color: #fff; border-color: #9a3412; font-weight: 600; }
+  button.primary:hover { background: #a8380a; }
+  button.active { background: #1f4e79; color: #fff; border-color: #163a5a; }
+  .mode-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-bottom: 8px; }
+  .mode-tabs button { padding: 5px 2px; font-size: 12px; }
+  .mode-tabs kbd { font-size: 10px; opacity: .6; }
+  .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 6px; }
+  .action-grid button { text-align: left; font-size: 12px; }
+  .hint { color: #6b7480; font-size: 12px; margin: 4px 0; line-height: 1.35; }
+  .value { font-family: ui-monospace, Consolas, monospace; min-width: 52px; text-align: right; }
+  .stats { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12px; margin-top: 6px; }
+  .stats dt { color: #5a6470; } .stats dd { margin: 0; font-family: ui-monospace, Consolas, monospace; }
+  .wind-row { display: flex; gap: 10px; align-items: center; }
+  #compass { cursor: grab; flex: none; }
+  fieldset { border: 1px solid #dde1e5; border-radius: 6px; margin: 8px 0 4px; padding: 4px 8px 6px; }
+  legend { font-size: 12px; color: #5a6470; padding: 0 4px; }
+  fieldset label { margin: 3px 0; align-items: flex-start; }
+  .inspector table { border-collapse: collapse; width: 100%; font-size: 12px; margin: 4px 0; }
+  .inspector td, .inspector th { padding: 2px 4px; text-align: right; border-bottom: 1px solid #eceef1; }
+  .inspector td:first-child, .inspector th:first-child { text-align: left; }
+  .inspector .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12px; }
+  .inspector .kv span:nth-child(odd) { color: #5a6470; }
+  .inspector .kv span:nth-child(even) { font-family: ui-monospace, Consolas, monospace; }
+  .edit-row { display: grid; grid-template-columns: 80px 1fr 80px; gap: 4px; align-items: center; margin: 3px 0; }
+  .edit-row input { width: 100%; }
+  details summary { cursor: pointer; font-weight: 600; margin: 4px 0; }
+  details p, details li { line-height: 1.4; }
+  #test-output { white-space: pre-wrap; font-size: 11px; background: #f3f4f6; padding: 6px; border-radius: 4px; max-height: 360px; overflow: auto; }
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(25,30,36,.92); color: #fff;
+    padding: 8px 14px; border-radius: 6px; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 70vw;
+  }
+  #toast.visible { opacity: 1; }
+  .tool-panel { display: none; } .tool-panel.visible { display: block; }
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="map-area">
+    <div id="map-header">
+      <h1>Bushfire spread simulator</h1>
+      <span id="sim-clock">00:00:00</span>
+      <span id="run-indicator">paused</span>
+    </div>
+    <div id="canvas-wrap"><canvas id="map-canvas"></canvas></div>
+    <div id="status-bar">Hover over the map to read a cell's values.</div>
+    <div id="legend"></div>
+  </main>
+
+  <aside id="sidebar">
+    <section class="panel">
+      <h2>Simulation</h2>
+      <div class="row">
+        <button id="btn-run" class="primary">▶ Start</button>
+        <button id="btn-step" title="Advance the fire by 10 s of simulated time">Step +10 s</button>
+        <button id="btn-reset-fire" title="Remove the fire and restore the pre-fire fuel; the landscape and ignition points are kept">Reset fire</button>
+      </div>
+      <label>Speed <input type="range" id="time-scale" min="0" max="100" value="44"><span class="value" id="time-scale-value">60×</span></label>
+      <dl class="stats" id="sim-stats"></dl>
+    </section>
+
+    <section class="panel">
+      <h2>Tools</h2>
+      <div class="mode-tabs">
+        <button data-mode="paint">Paint <kbd>1</kbd></button>
+        <button data-mode="terrain">Terrain <kbd>2</kbd></button>
+        <button data-mode="select">Select <kbd>3</kbd></button>
+        <button data-mode="ignite">Ignite <kbd>4</kbd></button>
+        <button data-mode="inspect">Inspect <kbd>5</kbd></button>
+      </div>
+
+      <div id="tool-paint" class="tool-panel">
+        <div class="action-grid" id="paint-actions"></div>
+        <div class="edit-row"><span>Fuel step</span><input type="number" id="fuel-step" value="0.25" step="0.05" min="0"><span>kg/m²</span></div>
+        <div class="edit-row"><span>Moisture step</span><input type="number" id="moisture-step" value="2" step="0.5" min="0"><span>% per tick</span></div>
+        <div class="edit-row"><span>Set fuel to</span><input type="number" id="fuel-set" value="1.0" step="0.05" min="0" max="5"><span>kg/m²</span></div>
+        <div class="edit-row"><span>Set moisture</span><input type="number" id="moisture-set" value="10" step="0.5" min="2" max="200"><span>%</span></div>
+        <label><input type="checkbox" id="keep-fuel"> Keep existing fuel &amp; moisture when changing substrate</label>
+        <p class="hint">Hold the mouse button down to keep adding fuel or drying. Fuel is the fine fuel that carries the fire (1 kg/m² = 10 t/ha). Moisture is % of dry weight.</p>
+      </div>
+
+      <div id="tool-terrain" class="tool-panel">
+        <div class="action-grid" id="terrain-actions">
+          <button data-terrain="raise">▲ Raise</button>
+          <button data-terrain="lower">▼ Lower</button>
+          <button data-terrain="smooth">≈ Smooth</button>
+          <button data-terrain="flatten">▬ Flatten to level</button>
+        </div>
+        <div class="edit-row"><span>Height step</span><input type="number" id="height-step" value="2" step="0.5" min="0"><span>m per tick</span></div>
+        <label>Max slope <input type="range" id="max-slope" min="5" max="45" value="30"><span class="value" id="max-slope-value">30°</span></label>
+        <p class="hint">If raising or lowering makes the ground steeper than the maximum slope, the neighbouring ground is pulled up (or down) with it. Flatten levels the ground to the height where the stroke started.</p>
+      </div>
+
+      <div id="tool-select" class="tool-panel">
+        <p class="hint">Click a cell, or drag a box. <b>Shift</b> adds to the selection; <b>Alt</b> or <b>Ctrl</b> removes from it.</p>
+        <div class="row"><button id="btn-select-all">Select all</button><button id="btn-select-clear">Clear selection</button></div>
+        <div id="selection-inspector" class="inspector"></div>
+      </div>
+
+      <div id="tool-ignite" class="tool-panel">
+        <p class="hint">Click to add or remove ignition points. They light when you press Start. While the fire is running, a click lights the cell straight away.</p>
+        <div class="row"><button id="btn-clear-ignitions">Clear ignition points</button><span id="ignition-count"></span></div>
+      </div>
+
+      <div id="tool-inspect" class="tool-panel">
+        <p class="hint">Click a cell to see everything the model knows about it.</p>
+        <div id="cell-inspector" class="inspector"></div>
+      </div>
+
+      <div id="brush-controls">
+        <label>Brush radius <input type="range" id="brush-radius" min="0" max="15" value="3"><span class="value" id="brush-radius-value">3</span></label>
+        <div class="row" id="brush-edge-row">Edge:
+          <label class="inline"><input type="radio" name="brush-edge" value="hard" checked> hard</label>
+          <label class="inline"><input type="radio" name="brush-edge" value="soft"> soft</label>
+          <span class="hint">([ and ] change size)</span>
+        </div>
+      </div>
+      <div class="row"><button id="btn-undo">↶ Undo</button><button id="btn-redo">↷ Redo</button></div>
+    </section>
+
+    <section class="panel">
+      <h2>Wind</h2>
+      <div class="wind-row">
+        <canvas id="compass" width="132" height="132" title="Drag to set the direction the wind blows from"></canvas>
+        <div style="flex:1">
+          <label>From <input type="number" id="wind-dir" min="0" max="359" step="1"> ° <span id="wind-dir-name"></span></label>
+          <label>Speed <input type="range" id="wind-speed" min="0" max="80" step="1"><span class="value" id="wind-speed-value"></span></label>
+          <p class="hint">10 m open wind entering at the boundary. Drag the compass towards where the wind comes from.</p>
+        </div>
+      </div>
+      <fieldset>
+        <legend>Fire–wind feedback</legend>
+        <label><input type="radio" name="feedback" value="implicit" checked> <span><b>Implicit</b>: coupling only through the empirical spread rates (default)</span></label>
+        <label><input type="radio" name="feedback" value="indraft"> <span><b>Indraft</b>: burning cells pull nearby air inwards (narrows flanks)</span></label>
+        <label><input type="radio" name="feedback" value="plume"> <span><b>Plume-driven</b>: large fires draw in and bend the wind (qualitative)</span></label>
+      </fieldset>
+      <label><input type="checkbox" id="opt-terrain-wind" checked> Terrain effects on wind (ridge speed-up, lee shelter)</label>
+      <label><input type="checkbox" id="opt-spotting" checked> Ember spotting from intense woodland fire</label>
+    </section>
+
+    <section class="panel">
+      <h2>View</h2>
+      <label>Layer <select id="layer-select"></select></label>
+      <label><input type="checkbox" id="show-arrows" checked> Wind arrows (near-surface wind)</label>
+      <label><input type="checkbox" id="show-contours"> Elevation contours</label>
+    </section>
+
+    <section class="panel">
+      <h2>Landscape</h2>
+      <div class="row">
+        <label class="inline">Seed <input type="number" id="seed" value="1234"></label>
+        <button id="btn-regenerate">Regenerate</button>
+        <button id="btn-random-seed" title="New random seed">🎲</button>
+        <button id="btn-flat">Flat grass</button>
+      </div>
+      <div class="row">
+        <label class="inline">Grid <select id="grid-size"><option>100</option><option>150</option><option selected>200</option><option>250</option></select></label>
+        <label class="inline">Cell <select id="cell-size"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>25</option></select> m</label>
+      </div>
+      <p class="hint">Changing the grid or cell size makes a new landscape.</p>
+    </section>
+
+    <section class="panel">
+      <details>
+        <summary>About the model</summary>
+        <p><b>Rate of spread.</b> Grass uses the CSIRO grassland model (Cheney, Gould &amp; Catchpole 1998). Woodland uses the Dry Eucalypt Forest Fire Model, Project Vesta (Gould et al. 2007; Cheney et al. 2012). Both depend on wind speed, fuel moisture and fuel load. Roads and water do not burn. Bare ground burns only if you add fuel to it.</p>
+        <p><b>Fire shape.</b> A point fire grows into an ellipse, with the length-to-breadth ratio rising with wind (Alexander 1985). Slope multiplies the spread rate by exp(0.069·θ): about ×2 per 10° uphill, but at most ×0.5 downhill (McArthur; Noble et al. 1980; Sullivan et al. 2014). The front is tracked as a level set (as in CSIRO's Spark): every point moves outwards at the speed the ellipse gives for its direction. Fires therefore keep their true elliptical shape for any wind direction, instead of becoming square or diamond-shaped on the grid.</p>
+        <p><b>Wind.</b> The boundary wind slows inside woodland (to 35%) and recovers over a few hundred metres downwind. Optionally, ridges speed it up and steep lee slopes shelter it. Fire–wind feedback is optional: <i>implicit</i> (the default), <i>indraft</i>, or a <i>plume-driven</i> inflow.</p>
+        <p><b>Burning.</b> A burning cell consumes its fuel over its residence time. Fireline intensity follows Byram: I = H·w·R. Intense woodland fires throw embers downwind, and these can jump roads and creeks.</p>
+        <p>This is a teaching tool, not an operational prediction system. Several parameters are informed assumptions; the README lists them.</p>
+      </details>
+      <details>
+        <summary>Model self-tests</summary>
+        <p class="hint">Checks fire shape, wind response, time-step independence, firebreaks, slope, the max-slope editor and fire–wind feedback. Takes a few seconds.</p>
+        <button id="btn-tests">Run self-tests</button>
+        <pre id="test-output"></pre>
+      </details>
+    </section>
+  </aside>
+</div>
+<div id="toast"></div>
+
+<!-- ======================================================================
+     MODEL: pure physics and landscape functions. No DOM access in this block.
+     ====================================================================== -->
+<script id="model-script">
+"use strict";
+
+/* ---------------------------------------------------------------------------
+   1. Constants and parameters
+   --------------------------------------------------------------------------- */
+const SUBSTRATE = Object.freeze({ GRASS: 0, WOODLAND: 1, ROAD: 2, WATER: 3, BARE: 4 });
+
+// Defaults from CSIRO grassland model, McArthur Mk5 / Vesta forest, Rothermel/Anderson residence time.
+const SUBSTRATE_PARAMS = Object.freeze([
+  Object.freeze({ name: "grass", is_flammable: true, spread_model: "csiro_grass",
+    default_fuel_load: 0.45, reference_fuel_load: 0.45, min_fuel_load: 0.05,
+    default_moisture: 6, moisture_extinction: 24, heat_content: 18600,
+    flame_residence_s: 7, consumed_fraction: 0.95, wind_reduction_factor: 1.0,
+    colour: [203, 196, 108] }),
+  Object.freeze({ name: "woodland", is_flammable: true, spread_model: "vesta_forest",
+    default_fuel_load: 1.25, reference_fuel_load: 1.25, min_fuel_load: 0.20,
+    default_moisture: 8, moisture_extinction: 25, heat_content: 18600,
+    flame_residence_s: 45, consumed_fraction: 0.90, wind_reduction_factor: 0.35,
+    forest_wind_coeff: 68.5, colour: [58, 108, 56] }),
+  Object.freeze({ name: "road", is_flammable: false, spread_model: "none",
+    default_fuel_load: 0, reference_fuel_load: 1, min_fuel_load: Infinity,
+    default_moisture: 10, moisture_extinction: 0, heat_content: 0,
+    flame_residence_s: 0, consumed_fraction: 0, wind_reduction_factor: 1.0,
+    colour: [92, 92, 98] }),
+  Object.freeze({ name: "water", is_flammable: false, spread_model: "none",
+    default_fuel_load: 0, reference_fuel_load: 1, min_fuel_load: Infinity,
+    default_moisture: 100, moisture_extinction: 0, heat_content: 0,
+    flame_residence_s: 0, consumed_fraction: 0, wind_reduction_factor: 1.0,
+    colour: [62, 126, 196] }),
+  Object.freeze({ name: "bare ground", is_flammable: true, spread_model: "csiro_grass",
+    default_fuel_load: 0, reference_fuel_load: 0.45, min_fuel_load: 0.05,
+    default_moisture: 5, moisture_extinction: 24, heat_content: 18600,
+    flame_residence_s: 7, consumed_fraction: 0.95, wind_reduction_factor: 1.0,
+    colour: [186, 158, 120] }),
+]);
+
+const FUEL_LIMITS = Object.freeze({ min: 0, max: 5 });          // kg/m²
+const MOISTURE_LIMITS = Object.freeze({ min: 2, max: 200 });    // % dry weight
+
+// CSIRO grassland pasture-condition coefficients (Cheney et al. 1998), anchored to fuel load [ASSUMPTION on anchors].
+const PASTURE_ANCHORS = Object.freeze([
+  Object.freeze({ fuel_load: 0.15, c0: 0.027, c1: 0.1045, a: 0.55, b: 0.357 }),  // eaten-out
+  Object.freeze({ fuel_load: 0.30, c0: 0.054, c1: 0.209,  a: 1.10, b: 0.715 }),  // grazed / cut
+  Object.freeze({ fuel_load: 0.45, c0: 0.054, c1: 0.269,  a: 1.40, b: 0.838 }),  // natural
+]);
+
+function default_model_options() {
+  return {
+    cfl: 0.5,                  // max fraction of a cell the fastest fire may cross per step
+    max_dt_s: 10,
+    curing_pct: 100,
+    spotting_enabled: true,
+    terrain_wind_enabled: true,
+    feedback_mode: "implicit", // "implicit" | "indraft" | "plume"
+    feedback_interval_s: 10,
+  };
+}
+
+/* ---------------------------------------------------------------------------
+   2. Small utilities
+   --------------------------------------------------------------------------- */
+function clamp(value, low, high) { return value < low ? low : value > high ? high : value; }
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function next_random() {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function gaussian_sample(rng) {
+  const u1 = Math.max(rng(), 1e-12), u2 = rng();
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+
+/** Unit vector the wind blows TOWARDS, in grid coordinates (x east, y south), from the meteorological "from" bearing. */
+function wind_toward_unit(wind_from_deg) {
+  const from_rad = wind_from_deg * Math.PI / 180;
+  return { x: -Math.sin(from_rad), y: Math.cos(from_rad) };
+}
+
+/* ---------------------------------------------------------------------------
+   3. Grid state
+   --------------------------------------------------------------------------- */
+class GridState {
+  constructor(nx, ny, cell_size_m) {
+    const cell_count = nx * ny;
+    this.nx = nx; this.ny = ny; this.cell_size_m = cell_size_m; this.cell_count = cell_count;
+    // landscape (user-editable)
+    this.substrate = new Uint8Array(cell_count);
+    this.elevation_m = new Float32Array(cell_count);
+    this.fuel_load_prefire = new Float32Array(cell_count);
+    this.fuel_load = new Float32Array(cell_count);
+    this.moisture = new Float32Array(cell_count);
+    this.heterogeneity = new Float32Array(cell_count).fill(1);
+    // terrain-derived
+    this.slope_deg = new Float32Array(cell_count);
+    this.hillshade = new Float32Array(cell_count).fill(1);
+    this.dz_dx = new Float32Array(cell_count);
+    this.dz_dy = new Float32Array(cell_count);
+    this.max_upslope_factor = new Float32Array(cell_count).fill(1);
+    // wind
+    this.wind_factor = new Float32Array(cell_count).fill(1);
+    this.terrain_wind_factor = new Float32Array(cell_count).fill(1);
+    this.fire_du = new Float32Array(cell_count);
+    this.fire_dv = new Float32Array(cell_count);
+    this.u10_effective_kmh = new Float32Array(cell_count);
+    this.wind_dir_x = new Float32Array(cell_count);
+    this.wind_dir_y = new Float32Array(cell_count);
+    this.surface_wind_u = new Float32Array(cell_count);
+    this.surface_wind_v = new Float32Array(cell_count);
+    // spread cache
+    this.ros_head_mps = new Float32Array(cell_count);
+    this.eccentricity = new Float32Array(cell_count);
+    // fire
+    this.fire_state = new Uint8Array(cell_count);              // 0 unburnt, 2 burning, 3 burnt
+    this.ignition_time_s = new Float64Array(cell_count).fill(Infinity);
+    this.burn_duration_s = new Float32Array(cell_count);
+    this.ros_at_arrival_mps = new Float32Array(cell_count);
+    this.intensity_kw_m = new Float32Array(cell_count);
+    this.max_intensity_kw_m = new Float32Array(cell_count);
+    this.phi = new Float32Array(cell_count).fill(LEVEL_SET_BAND_CELLS * cell_size_m);   // level set, m
+    this.phi_previous = new Float32Array(cell_count);
+    this.phi_work = new Float32Array(cell_count);
+    this.level_set_term = new Float32Array(cell_count);
+    this.level_set_rate = new Float32Array(cell_count);
+    this.level_set_stage_term = new Float32Array(cell_count);
+    this.level_set_stage_rate = new Float32Array(cell_count);
+    this.parameter_source = new Int32Array(cell_count);
+    this.source_layer = new Uint8Array(cell_count);
+    this.active_box = null;                 // {x0, y0, x1, y1} of cells near the front, or null
+    this.travel_since_reinit_m = 0;
+    this.front_cell_count = 0;
+    this.burning = new Int32Array(cell_count);
+    this.burning_count = 0;
+    this.ignited_count = 0;
+    this.t_now = 0;
+    this.last_feedback_t = -Infinity;
+    this.max_spread_rate = 0;
+    this.ember_events = [];
+  }
+}
+
+function reset_fire(state) {
+  state.fuel_load.set(state.fuel_load_prefire);
+  state.fire_state.fill(0);
+  state.ignition_time_s.fill(Infinity);
+  state.burn_duration_s.fill(0);
+  state.ros_at_arrival_mps.fill(0);
+  state.intensity_kw_m.fill(0);
+  state.max_intensity_kw_m.fill(0);
+  state.phi.fill(LEVEL_SET_BAND_CELLS * state.cell_size_m);
+  state.fire_du.fill(0);
+  state.fire_dv.fill(0);
+  state.front_cell_count = 0;
+  state.active_box = null;
+  state.travel_since_reinit_m = 0;
+  state.burning_count = 0;
+  state.ignited_count = 0;
+  state.t_now = 0;
+  state.last_feedback_t = -Infinity;
+  state.max_spread_rate = 0;
+  state.ember_events = [];
+}
+
+/* ---------------------------------------------------------------------------
+   4. Landscape generation
+   --------------------------------------------------------------------------- */
+function fbm_noise_field(nx, ny, rng, base_period_cells, octave_count) {
+  const field = new Float32Array(nx * ny);
+  let amplitude = 1, period = base_period_cells;
+  for (let octave = 0; octave < octave_count; octave++) {
+    const lattice_x = Math.ceil(nx / period) + 2, lattice_y = Math.ceil(ny / period) + 2;
+    const lattice = new Float32Array(lattice_x * lattice_y).map(() => rng());
+    for (let y = 0; y < ny; y++) {
+      const gy = y / period, iy = Math.floor(gy), fy = gy - iy, sy = fy * fy * (3 - 2 * fy);
+      for (let x = 0; x < nx; x++) {
+        const gx = x / period, ix = Math.floor(gx), fx = gx - ix, sx = fx * fx * (3 - 2 * fx);
+        const v00 = lattice[iy * lattice_x + ix], v10 = lattice[iy * lattice_x + ix + 1];
+        const v01 = lattice[(iy + 1) * lattice_x + ix], v11 = lattice[(iy + 1) * lattice_x + ix + 1];
+        const top = v00 + (v10 - v00) * sx, bottom = v01 + (v11 - v01) * sx;
+        field[y * nx + x] += amplitude * (top + (bottom - top) * sy);
+      }
+    }
+    amplitude *= 0.5;
+    period = Math.max(2, period / 2);
+  }
+  let min_value = Infinity, max_value = -Infinity;
+  for (const v of field) { if (v < min_value) min_value = v; if (v > max_value) max_value = v; }
+  const span = Math.max(max_value - min_value, 1e-9);
+  for (let c = 0; c < field.length; c++) field[c] = (field[c] - min_value) / span;
+  return field;
+}
+
+function set_cell_to_substrate_defaults(state, cell, substrate_id) {
+  const params = SUBSTRATE_PARAMS[substrate_id];
+  state.substrate[cell] = substrate_id;
+  state.fuel_load_prefire[cell] = params.default_fuel_load;
+  state.fuel_load[cell] = params.default_fuel_load;
+  state.moisture[cell] = params.default_moisture;
+}
+
+/** Fills the landscape arrays of `state` with a seeded mixed landscape: hills, grass/woodland patches, a creek in a valley, a road and bare patches. */
+function generate_landscape(state, seed) {
+  const { nx, ny, cell_size_m } = state;
+  const rng = mulberry32(seed);
+  const size = Math.max(nx, ny);
+  const relief_m = 0.06 * size * cell_size_m;
+  const height = fbm_noise_field(nx, ny, rng, size / 2, 4);
+  const vegetation = fbm_noise_field(nx, ny, rng, size / 5, 4);
+  const bare_noise = fbm_noise_field(nx, ny, rng, size / 8, 3);
+  const fuel_noise = fbm_noise_field(nx, ny, rng, size / 10, 3);
+  const moisture_noise = fbm_noise_field(nx, ny, rng, size / 6, 3);
+
+  const creek_x0 = nx * (0.2 + 0.6 * rng()), creek_amplitude = nx * (0.04 + 0.07 * rng());
+  const creek_frequency = (1 + 1.5 * rng()) * 2 * Math.PI / ny, creek_phase = rng() * 2 * Math.PI;
+  const road_y0 = ny * (0.2 + 0.6 * rng()), road_amplitude = ny * (0.03 + 0.05 * rng());
+  const road_frequency = (0.5 + rng()) * 2 * Math.PI / nx, road_phase = rng() * 2 * Math.PI;
+  const valley_width_cells = 0.05 * nx;
+
+  for (let y = 0; y < ny; y++) {
+    const creek_x = creek_x0 + creek_amplitude * Math.sin(y * creek_frequency + creek_phase)
+      + 0.4 * creek_amplitude * Math.sin(y * creek_frequency * 2.7 + 1.3);
+    for (let x = 0; x < nx; x++) {
+      const c = y * nx + x;
+      const road_y = road_y0 + road_amplitude * Math.sin(x * road_frequency + road_phase);
+      const creek_distance = Math.abs(x - creek_x), road_distance = Math.abs(y - road_y);
+      state.elevation_m[c] = relief_m * height[c]
+        - 0.2 * relief_m * Math.exp(-((creek_distance / valley_width_cells) ** 2));
+
+      let substrate_id = SUBSTRATE.GRASS;
+      const woodland_score = vegetation[c] + 0.3 * (height[c] - 0.5) + (creek_distance < 5 ? 0.15 : 0);
+      if (woodland_score > 0.6) substrate_id = SUBSTRATE.WOODLAND;
+      else if (bare_noise[c] > 0.8) substrate_id = SUBSTRATE.BARE;
+      if (creek_distance <= 1.1) substrate_id = SUBSTRATE.WATER;
+      if (road_distance <= 1.0) substrate_id = SUBSTRATE.ROAD;
+
+      set_cell_to_substrate_defaults(state, c, substrate_id);
+      const params = SUBSTRATE_PARAMS[substrate_id];
+      if (params.is_flammable) {
+        const fuel = params.default_fuel_load * (0.8 + 0.4 * fuel_noise[c]);
+        state.fuel_load_prefire[c] = fuel;
+        state.fuel_load[c] = fuel;
+        state.moisture[c] = Math.max(MOISTURE_LIMITS.min,
+          params.default_moisture + 3 * (moisture_noise[c] - 0.5) + (creek_distance < 4 ? 2 : 0));
+      }
+      state.heterogeneity[c] = 1 + 0.2 * (rng() - 0.5);
+    }
+  }
+}
+
+function make_flat_grass_landscape(state, seed) {
+  const rng = mulberry32(seed);
+  for (let c = 0; c < state.cell_count; c++) {
+    set_cell_to_substrate_defaults(state, c, SUBSTRATE.GRASS);
+    state.elevation_m[c] = 0;
+    state.heterogeneity[c] = 1 + 0.2 * (rng() - 0.5);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   5. Topography
+   --------------------------------------------------------------------------- */
+/** Slope, gradient, hillshade and the largest upslope spread factor of every cell. */
+function compute_terrain_derivatives(state) {
+  const { elevation_m, nx, ny, cell_size_m } = state;
+  const light_x = -0.5, light_y = -0.5, light_z = Math.SQRT1_2;   // from the north-west, 45° up
+  const exaggeration = 2;
+  for (let y = 0; y < ny; y++) {
+    const y_up = y > 0 ? y - 1 : y, y_down = y < ny - 1 ? y + 1 : y;
+    for (let x = 0; x < nx; x++) {
+      const x_left = x > 0 ? x - 1 : x, x_right = x < nx - 1 ? x + 1 : x;
+      const dz_dx = (elevation_m[y * nx + x_right] - elevation_m[y * nx + x_left]) / ((x_right - x_left) * cell_size_m);
+      const dz_dy = (elevation_m[y_down * nx + x] - elevation_m[y_up * nx + x]) / ((y_down - y_up) * cell_size_m);
+      const c = y * nx + x;
+      state.dz_dx[c] = dz_dx;
+      state.dz_dy[c] = dz_dy;
+      state.slope_deg[c] = Math.atan(Math.hypot(dz_dx, dz_dy)) * 180 / Math.PI;
+      state.max_upslope_factor[c] = slope_factor(state.slope_deg[c]);
+      const normal_x = -dz_dx * exaggeration, normal_y = -dz_dy * exaggeration;
+      const normal_length = Math.hypot(normal_x, normal_y, 1);
+      const illumination = (normal_x * light_x + normal_y * light_y + light_z) / normal_length;
+      state.hillshade[c] = clamp(0.35 + 0.65 * illumination / light_z, 0.35, 1.25);
+    }
+  }
+}
+
+/** McArthur slope multiplier on rate of spread: ×2 per 10° upslope (capped at 25°), downslope floored at ×0.5. */
+function slope_factor(slope_deg) {
+  if (slope_deg >= 0) return Math.exp(0.069 * Math.min(slope_deg, 25));
+  return Math.max(0.5, Math.exp(0.069 * slope_deg));
+}
+
+/**
+ * Pulls neighbouring ground up (direction "raise") or down ("lower") so no pair of 8-neighbours is steeper
+ * than max_slope_deg. Propagates outwards from seed_cells. Returns the Set of cells whose elevation changed.
+ */
+function enforce_max_slope(elevation_m, nx, ny, cell_size_m, max_slope_deg, seed_cells, direction) {
+  const tan_max = Math.tan(max_slope_deg * Math.PI / 180);
+  const orthogonal_limit = tan_max * cell_size_m, diagonal_limit = tan_max * cell_size_m * Math.SQRT2;
+  const changed = new Set();
+  const in_queue = new Uint8Array(nx * ny);
+  const run_pass = (sign) => {
+    const queue = [];
+    for (const c of seed_cells) if (!in_queue[c]) { in_queue[c] = 1; queue.push(c); }
+    for (const c of changed) if (!in_queue[c]) { in_queue[c] = 1; queue.push(c); }
+    while (queue.length) {
+      const c = queue.pop();
+      in_queue[c] = 0;
+      const x = c % nx, y = (c - x) / nx;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const xn = x + dx, yn = y + dy;
+          if (xn < 0 || yn < 0 || xn >= nx || yn >= ny) continue;
+          const n = yn * nx + xn;
+          const limit = dx !== 0 && dy !== 0 ? diagonal_limit : orthogonal_limit;
+          if (sign > 0) {
+            const floor_m = elevation_m[c] - limit;
+            if (elevation_m[n] < floor_m - 1e-4) { elevation_m[n] = floor_m; changed.add(n); if (!in_queue[n]) { in_queue[n] = 1; queue.push(n); } }
+          } else {
+            const ceiling_m = elevation_m[c] + limit;
+            if (elevation_m[n] > ceiling_m + 1e-4) { elevation_m[n] = ceiling_m; changed.add(n); if (!in_queue[n]) { in_queue[n] = 1; queue.push(n); } }
+          }
+        }
+      }
+    }
+  };
+  if (direction === "raise" || direction === "both") run_pass(+1);
+  if (direction === "lower" || direction === "both") run_pass(-1);
+  return changed;
+}
+
+/* ---------------------------------------------------------------------------
+   6. Wind field
+   --------------------------------------------------------------------------- */
+/**
+ * Near-surface wind speed relative to the open boundary wind. Relaxes downstream towards each cell's
+ * wind_reduction_factor (steady state of a semi-Lagrangian relaxation): fast decay entering woodland (40 m), slow recovery in its lee (150 m) [ASSUMPTION].
+ */
+function compute_wind_factor_field(substrate, nx, ny, cell_size_m, toward_unit) {
+  const cell_count = nx * ny;
+  const target = new Float32Array(cell_count);
+  for (let c = 0; c < cell_count; c++) target[c] = SUBSTRATE_PARAMS[substrate[c]].wind_reduction_factor;
+  const field = Float32Array.from(target);
+  const decay_enter = Math.exp(-cell_size_m / 40), decay_exit = Math.exp(-cell_size_m / 150);
+  const back_x = -toward_unit.x, back_y = -toward_unit.y;
+  const ix0 = Math.floor(back_x), iy0 = Math.floor(back_y);
+  const fx = back_x - ix0, fy = back_y - iy0;
+  const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+  const sample = (x, y) => (x < 0 || y < 0 || x >= nx || y >= ny) ? 1 : field[y * nx + x];
+  // Sweep in downwind order, updating in place, so information crosses the whole domain in one pass;
+  // a few passes converge the bilinear weight that refers back to the cell itself.
+  const x_start = toward_unit.x >= 0 ? 0 : nx - 1, x_step = toward_unit.x >= 0 ? 1 : -1;
+  const y_start = toward_unit.y >= 0 ? 0 : ny - 1, y_step = toward_unit.y >= 0 ? 1 : -1;
+  for (let pass = 0; pass < 4; pass++) {
+    for (let j = 0, y = y_start; j < ny; j++, y += y_step) {
+      for (let i = 0, x = x_start; i < nx; i++, x += x_step) {
+        const sx = x + ix0, sy = y + iy0;
+        const upwind = w00 * sample(sx, sy) + w10 * sample(sx + 1, sy) + w01 * sample(sx, sy + 1) + w11 * sample(sx + 1, sy + 1);
+        const c = y * nx + x, local_target = target[c];
+        const decay = local_target < upwind ? decay_enter : decay_exit;
+        field[c] = local_target + (upwind - local_target) * decay;
+      }
+    }
+  }
+  return field;
+}
+
+/** Ridge speed-up (Jackson & Hunt 1975, from topographic position) × lee-slope shelter [ASSUMPTION], clamped 0.4–1.8. */
+function compute_terrain_wind_factor(elevation_m, nx, ny, cell_size_m, toward_unit) {
+  const radius_cells = Math.max(1, Math.round(200 / cell_size_m));
+  const radius_m = radius_cells * cell_size_m;
+  const table_width = nx + 1;
+  const summed = new Float64Array((nx + 1) * (ny + 1));
+  for (let y = 0; y < ny; y++) {
+    let row_sum = 0;
+    for (let x = 0; x < nx; x++) {
+      row_sum += elevation_m[y * nx + x];
+      summed[(y + 1) * table_width + x + 1] = summed[y * table_width + x + 1] + row_sum;
+    }
+  }
+  const result = new Float32Array(nx * ny);
+  for (let y = 0; y < ny; y++) {
+    const y0 = Math.max(0, y - radius_cells), y1 = Math.min(ny - 1, y + radius_cells);
+    const y_up = y > 0 ? y - 1 : y, y_down = y < ny - 1 ? y + 1 : y;
+    for (let x = 0; x < nx; x++) {
+      const x0 = Math.max(0, x - radius_cells), x1 = Math.min(nx - 1, x + radius_cells);
+      const box_sum = summed[(y1 + 1) * table_width + x1 + 1] - summed[y0 * table_width + x1 + 1]
+        - summed[(y1 + 1) * table_width + x0] + summed[y0 * table_width + x0];
+      const box_mean = box_sum / ((x1 - x0 + 1) * (y1 - y0 + 1));
+      const c = y * nx + x;
+      const topographic_position_m = elevation_m[c] - box_mean;
+      const x_left = x > 0 ? x - 1 : x, x_right = x < nx - 1 ? x + 1 : x;
+      const dz_dx = (elevation_m[y * nx + x_right] - elevation_m[y * nx + x_left]) / ((x_right - x_left) * cell_size_m);
+      const dz_dy = (elevation_m[y_down * nx + x] - elevation_m[y_up * nx + x]) / ((y_down - y_up) * cell_size_m);
+      const along_wind_gradient = dz_dx * toward_unit.x + dz_dy * toward_unit.y;
+      const lee_slope_deg = along_wind_gradient < 0 ? Math.atan(-along_wind_gradient) * 180 / Math.PI : 0;
+      const lee_factor = lee_slope_deg <= 10 ? 1 : lee_slope_deg >= 20 ? 0.5 : 1 - 0.05 * (lee_slope_deg - 10);
+      result[c] = clamp((1 + 2 * topographic_position_m / radius_m) * lee_factor, 0.4, 1.8);
+    }
+  }
+  return result;
+}
+
+/** Writes the fire-induced wind perturbation (m/s) into state.fire_du / fire_dv for the chosen feedback mode. */
+function compute_fire_wind_perturbation(state, wind, options) {
+  const { nx, ny, cell_size_m, fire_du, fire_dv } = state;
+  fire_du.fill(0);
+  fire_dv.fill(0);
+  if (options.feedback_mode === "implicit" || state.burning_count === 0) return;
+  const wind_ms = wind.speed_kmh / 3.6;
+  const toward = wind_toward_unit(wind.from_deg);
+
+  if (options.feedback_mode === "indraft") {
+    const radius_m = 100, radius_cells = Math.ceil(radius_m / cell_size_m), inflow_coeff = 5;  // m²/s
+    for (let b = 0; b < state.burning_count; b++) {
+      const source = state.burning[b];
+      if (state.fire_state[source] !== 2) continue;
+      const strength = inflow_coeff * state.intensity_kw_m[source] / 1e4;
+      const sx = source % nx, sy = (source - sx) / nx;
+      for (let dy = -radius_cells; dy <= radius_cells; dy++) {
+        const ty = sy + dy; if (ty < 0 || ty >= ny) continue;
+        for (let dx = -radius_cells; dx <= radius_cells; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const tx = sx + dx; if (tx < 0 || tx >= nx) continue;
+          const distance_sq_m = (dx * dx + dy * dy) * cell_size_m * cell_size_m;
+          if (distance_sq_m > radius_m * radius_m) continue;
+          const target = ty * nx + tx;
+          fire_du[target] += strength * (-dx * cell_size_m) / distance_sq_m;
+          fire_dv[target] += strength * (-dy * cell_size_m) / distance_sq_m;
+        }
+      }
+    }
+    const cap_ms = 0.3 * Math.max(wind_ms, 3);
+    for (let c = 0; c < state.cell_count; c++) {
+      let du = fire_du[c], dv = fire_dv[c];
+      if (wind_ms > 0.5) {
+        // Never slow the head: remove any component opposing the ambient wind (already in the empirical ROS).
+        const along = du * toward.x + dv * toward.y;
+        if (along < 0) { du -= along * toward.x; dv -= along * toward.y; }
+      }
+      const magnitude = Math.hypot(du, dv);
+      if (magnitude > cap_ms) { du *= cap_ms / magnitude; dv *= cap_ms / magnitude; }
+      fire_du[c] = du; fire_dv[c] = dv;
+    }
+    return;
+  }
+
+  // Plume-driven inflow: 10×10-cell blocks act as sinks scaled by heat release (plume entrainment ∝ Q^(1/3)).
+  const block = 10, blocks_x = Math.ceil(nx / block), blocks_y = Math.ceil(ny / block);
+  const heat_release_kw = new Float64Array(blocks_x * blocks_y);
+  const weighted_x = new Float64Array(blocks_x * blocks_y), weighted_y = new Float64Array(blocks_x * blocks_y);
+  for (let b = 0; b < state.burning_count; b++) {
+    const c = state.burning[b];
+    if (state.fire_state[c] !== 2) continue;
+    const x = c % nx, y = (c - x) / nx, intensity = state.intensity_kw_m[c];
+    const block_index = Math.floor(y / block) * blocks_x + Math.floor(x / block);
+    heat_release_kw[block_index] += intensity * cell_size_m;
+    weighted_x[block_index] += intensity * x;
+    weighted_y[block_index] += intensity * y;
+  }
+  const reference_heat_kw = 1e6, inflow_scale_ms = 3, core_radius_m = 30;
+  const plume_sources = [];
+  for (let i = 0; i < heat_release_kw.length; i++) {
+    if (heat_release_kw[i] < 1e4) continue;
+    const intensity_sum = heat_release_kw[i] / cell_size_m;
+    plume_sources.push({ x: weighted_x[i] / intensity_sum, y: weighted_y[i] / intensity_sum,
+      strength: Math.cbrt(heat_release_kw[i] / reference_heat_kw) });
+  }
+  if (plume_sources.length === 0) return;
+  const coarse_u = new Float32Array(blocks_x * blocks_y), coarse_v = new Float32Array(blocks_x * blocks_y);
+  const cap_ms = 0.5 * wind_ms + 3;
+  for (let by = 0; by < blocks_y; by++) {
+    for (let bx = 0; bx < blocks_x; bx++) {
+      const centre_x = (bx + 0.5) * block - 0.5, centre_y = (by + 0.5) * block - 0.5;
+      let u = 0, v = 0;
+      for (const plume of plume_sources) {
+        const dx_m = (plume.x - centre_x) * cell_size_m, dy_m = (plume.y - centre_y) * cell_size_m;
+        const distance_m = Math.hypot(dx_m, dy_m);
+        const length_scale_m = 200 * plume.strength;
+        if (distance_m < 1e-6 || distance_m > 6 * length_scale_m) continue;
+        const speed = inflow_scale_ms * plume.strength * Math.exp(-distance_m / length_scale_m)
+          * distance_m / (distance_m + core_radius_m);
+        u += speed * dx_m / distance_m;
+        v += speed * dy_m / distance_m;
+      }
+      const magnitude = Math.hypot(u, v);
+      if (magnitude > cap_ms) { u *= cap_ms / magnitude; v *= cap_ms / magnitude; }
+      coarse_u[by * blocks_x + bx] = u;
+      coarse_v[by * blocks_x + bx] = v;
+    }
+  }
+  for (let y = 0; y < ny; y++) {
+    const gy = clamp((y + 0.5) / block - 0.5, 0, blocks_y - 1), iy = Math.min(Math.floor(gy), blocks_y - 2 < 0 ? 0 : blocks_y - 2);
+    const fy = blocks_y > 1 ? gy - iy : 0, iy1 = Math.min(iy + 1, blocks_y - 1);
+    for (let x = 0; x < nx; x++) {
+      const gx = clamp((x + 0.5) / block - 0.5, 0, blocks_x - 1), ix = Math.min(Math.floor(gx), blocks_x - 2 < 0 ? 0 : blocks_x - 2);
+      const fx = blocks_x > 1 ? gx - ix : 0, ix1 = Math.min(ix + 1, blocks_x - 1);
+      const blend = (values) => {
+        const top = values[iy * blocks_x + ix] * (1 - fx) + values[iy * blocks_x + ix1] * fx;
+        const bottom = values[iy1 * blocks_x + ix] * (1 - fx) + values[iy1 * blocks_x + ix1] * fx;
+        return top * (1 - fy) + bottom * fy;
+      };
+      fire_du[y * nx + x] = blend(coarse_u);
+      fire_dv[y * nx + x] = blend(coarse_v);
+    }
+  }
+}
+
+/** Combines boundary wind, roughness, terrain and fire perturbation into the per-cell winds the ROS models use. */
+function compose_wind_fields(state, wind, options) {
+  const toward = wind_toward_unit(wind.from_deg);
+  const wind_ms = wind.speed_kmh / 3.6;
+  for (let c = 0; c < state.cell_count; c++) {
+    const own_reduction = SUBSTRATE_PARAMS[state.substrate[c]].wind_reduction_factor;
+    const terrain = options.terrain_wind_enabled ? state.terrain_wind_factor[c] : 1;
+    // Open 10 m wind for the ROS models: forest reduction is already inside Vesta, so only lee sheltering remains.
+    const open_scale = wind_ms * Math.min(1, state.wind_factor[c] / own_reduction) * terrain;
+    const vx = toward.x * open_scale + state.fire_du[c], vy = toward.y * open_scale + state.fire_dv[c];
+    const magnitude = Math.hypot(vx, vy);
+    state.u10_effective_kmh[c] = magnitude * 3.6;
+    if (magnitude > 1e-6) { state.wind_dir_x[c] = vx / magnitude; state.wind_dir_y[c] = vy / magnitude; }
+    else { state.wind_dir_x[c] = toward.x; state.wind_dir_y[c] = toward.y; }
+    const surface_scale = wind_ms * state.wind_factor[c] * terrain;
+    state.surface_wind_u[c] = toward.x * surface_scale + state.fire_du[c];
+    state.surface_wind_v[c] = toward.y * surface_scale + state.fire_dv[c];
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   7. Rate of spread
+   --------------------------------------------------------------------------- */
+function interpolate_pasture_coefficients(fuel_load) {
+  const [eaten_out, grazed, natural] = PASTURE_ANCHORS;
+  if (fuel_load >= natural.fuel_load) return { ...natural, continuity: 1 };
+  if (fuel_load >= eaten_out.fuel_load) {
+    const lower = fuel_load >= grazed.fuel_load ? grazed : eaten_out;
+    const upper = fuel_load >= grazed.fuel_load ? natural : grazed;
+    const fraction = (fuel_load - lower.fuel_load) / (upper.fuel_load - lower.fuel_load);
+    const mix = (key) => lower[key] + fraction * (upper[key] - lower[key]);
+    return { c0: mix("c0"), c1: mix("c1"), a: mix("a"), b: mix("b"), continuity: 1 };
+  }
+  return { ...eaten_out, continuity: clamp((fuel_load - 0.05) / 0.10, 0, 1) };
+}
+
+/** CSIRO grassland model (Cheney et al. 1998). Returns head-fire ROS in m/s. */
+function grass_ros_mps(u10_kmh, moisture_pct, fuel_load, curing_pct) {
+  const coeffs = interpolate_pasture_coefficients(fuel_load);
+  let moisture_factor = moisture_pct < 12 ? Math.exp(-0.108 * moisture_pct)
+    : u10_kmh <= 10 ? 0.684 - 0.0342 * moisture_pct : 0.547 - 0.0228 * moisture_pct;
+  moisture_factor = Math.max(0, moisture_factor);
+  const curing_factor = 1.12 / (1 + 59.2 * Math.exp(-0.124 * (curing_pct - 50)));
+  const ros_kmh = u10_kmh < 5 ? coeffs.c0 + coeffs.c1 * u10_kmh
+    : coeffs.a + coeffs.b * Math.pow(u10_kmh - 5, 0.844);
+  return ros_kmh * moisture_factor * curing_factor * coeffs.continuity / 3.6;
+}
+
+/** Dry Eucalypt Forest Fire Model / Vesta (Gould et al. 2007), plus a fuel-load factor [ASSUMPTION]. m/s. */
+function forest_ros_mps(u10_kmh, moisture_pct, fuel_load, params) {
+  if (fuel_load < params.min_fuel_load) return 0;
+  const m = moisture_pct;
+  const moisture_factor = m <= 20 ? 18.35 * Math.pow(Math.max(m, 4), -1.495)
+    : m < params.moisture_extinction ? 0.208 * (params.moisture_extinction - m) / (params.moisture_extinction - 20) : 0;
+  const base_m_per_h = u10_kmh > 5 ? 30 + params.forest_wind_coeff * Math.pow(u10_kmh - 5, 0.8576) : 30;
+  return base_m_per_h * moisture_factor * Math.pow(fuel_load / params.reference_fuel_load, 0.64) / 3600;
+}
+
+function head_ros_mps(params, u10_kmh, moisture_pct, fuel_load, curing_pct) {
+  if (!params.is_flammable) return 0;
+  if (params.spread_model === "vesta_forest") return forest_ros_mps(u10_kmh, moisture_pct, fuel_load, params);
+  return grass_ros_mps(u10_kmh, moisture_pct, fuel_load, curing_pct);
+}
+
+/** Alexander (1985) length-to-breadth ratio from 10 m wind in km/h. */
+function length_to_breadth(u10_kmh) { return Math.min(8, 1 + 0.0012 * Math.pow(u10_kmh, 2.154)); }
+
+function compute_spread_cache(state, options) {
+  for (let c = 0; c < state.cell_count; c++) {
+    const params = SUBSTRATE_PARAMS[state.substrate[c]];
+    const u10 = state.u10_effective_kmh[c];
+    state.ros_head_mps[c] = head_ros_mps(params, u10, state.moisture[c], state.fuel_load_prefire[c], options.curing_pct);
+    const ratio = length_to_breadth(u10);
+    state.eccentricity[c] = Math.sqrt(1 - 1 / (ratio * ratio));
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   8. Spread: level-set front (Richards 1990 elliptical wavelets, as in CSIRO Spark)
+   The front is the zero contour of phi (metres; phi < 0 burnt). Each point of the front moves along
+   its outward normal n at the ellipse support-function speed, so a point ignition grows into the
+   exact wind ellipse whatever the wind direction is relative to the grid.
+   --------------------------------------------------------------------------- */
+const LEVEL_SET_BAND_CELLS = 4;
+const REINIT_INTERVAL_CELLS = 2, REINIT_ITERATIONS = 2;   // redistance every 2 cells of front travel (tuned against the self-tests)
+
+/** Horizontal speed (m/s) of the front at cell c whose outward unit normal is (normal_x, normal_y). */
+function normal_spread_rate(state, c, normal_x, normal_y) {
+  const ros_head = state.ros_head_mps[c];
+  if (ros_head <= 0) return 0;
+  const e = state.eccentricity[c];
+  const along_wind = normal_x * state.wind_dir_x[c] + normal_y * state.wind_dir_y[c];
+  // ellipse with the ignition point at its rear focus: head = a + focus, back = a - focus
+  const semi_major = ros_head / (1 + e), focus_offset = e * semi_major;
+  const semi_minor = semi_major * Math.sqrt(1 - e * e);
+  const wind_rate = focus_offset * along_wind
+    + Math.sqrt(semi_major * semi_major * along_wind * along_wind + semi_minor * semi_minor * (1 - along_wind * along_wind));
+  // slope along the normal: McArthur factor on the surface rate, projected to horizontal
+  const rise = normal_x * state.dz_dx[c] + normal_y * state.dz_dy[c];
+  const slope_deg = Math.atan(rise) * 180 / Math.PI;
+  return wind_rate * slope_factor(slope_deg) / Math.sqrt(1 + rise * rise) / state.heterogeneity[c];
+}
+
+function is_fire_barrier(state, c) { return state.ros_head_mps[c] <= 0; }
+
+/**
+ * Local spread rate at a newly ignited cell from the arrival-time field, 1/|∇T| with upwind differences
+ * over already-ignited neighbours: how fast the fire actually moved here. Falls back to `fallback_rate`
+ * when no neighbour has ignited; capped at the cell's largest possible rate.
+ */
+function arrival_spread_rate(state, x, y, ignition_time, fallback_rate) {
+  const { nx, ny, cell_size_m, ignition_time_s } = state;
+  const c = y * nx + x;
+  const earliest = (a, b) => Math.min(a, b);
+  const time_x = earliest(x > 0 ? ignition_time_s[c - 1] : Infinity, x < nx - 1 ? ignition_time_s[c + 1] : Infinity);
+  const time_y = earliest(y > 0 ? ignition_time_s[c - nx] : Infinity, y < ny - 1 ? ignition_time_s[c + nx] : Infinity);
+  const slowness_x = time_x < ignition_time ? (ignition_time - time_x) / cell_size_m : 0;
+  const slowness_y = time_y < ignition_time ? (ignition_time - time_y) / cell_size_m : 0;
+  const slowness = Math.hypot(slowness_x, slowness_y);
+  const largest = state.ros_head_mps[c] * state.max_upslope_factor[c] / state.heterogeneity[c];
+  if (slowness === 0) return Math.min(fallback_rate, largest);
+  return Math.min(1 / slowness, largest);
+}
+
+function expand_box(box, x, y, margin, nx, ny) {
+  const x0 = Math.max(0, x - margin), y0 = Math.max(0, y - margin);
+  const x1 = Math.min(nx - 1, x + margin), y1 = Math.min(ny - 1, y + margin);
+  if (!box) return { x0, y0, x1, y1 };
+  return { x0: Math.min(box.x0, x0), y0: Math.min(box.y0, y0), x1: Math.max(box.x1, x1), y1: Math.max(box.y1, y1) };
+}
+
+/**
+ * Restores phi to a signed distance near the front (Sussman et al. 1994 with the Russo & Smereka 2000
+ * sub-cell fix, so the front itself does not move). Without this, numerical diffusion flattens phi and
+ * slows the fire.
+ */
+function reinitialize_level_set(state, box, iterations) {
+  const { nx, cell_size_m, phi } = state;
+  const phi_initial = state.phi_previous, phi_iterate = state.phi_work;
+  const band_m = LEVEL_SET_BAND_CELLS * cell_size_m, pseudo_step = 0.3 * cell_size_m;
+  for (let y = box.y0; y <= box.y1; y++) for (let x = box.x0; x <= box.x1; x++) phi_initial[y * nx + x] = phi[y * nx + x];
+  for (let iteration = 0; iteration < iterations; iteration++) {
+    for (let y = box.y0; y <= box.y1; y++) for (let x = box.x0; x <= box.x1; x++) phi_iterate[y * nx + x] = phi[y * nx + x];
+    for (let y = box.y0; y <= box.y1; y++) {
+      for (let x = box.x0; x <= box.x1; x++) {
+        const c = y * nx + x;
+        const start = phi_initial[c];
+        if (start <= -band_m || start >= band_m || is_fire_barrier(state, c)) continue;
+        const sign = start > 0 ? 1 : -1;
+        const has_left = x > box.x0, has_right = x < box.x1, has_up = y > box.y0, has_down = y < box.y1;
+        const current = phi_iterate[c];
+        const s_left = has_left ? phi_initial[c - 1] : start, s_right = has_right ? phi_initial[c + 1] : start;
+        const s_up = has_up ? phi_initial[c - nx] : start, s_down = has_down ? phi_initial[c + nx] : start;
+        let updated;
+        if (start * s_left < 0 || start * s_right < 0 || start * s_up < 0 || start * s_down < 0) {
+          // sub-cell fix: distance to the front from the initial phi, kept fixed
+          const gx = Math.max(Math.abs(s_right - s_left) / 2, Math.abs(s_right - start), Math.abs(start - s_left));
+          const gy = Math.max(Math.abs(s_down - s_up) / 2, Math.abs(s_down - start), Math.abs(start - s_up));
+          const distance_m = cell_size_m * start / Math.max(Math.hypot(gx, gy), 1e-9);
+          updated = current - (pseudo_step / cell_size_m) * (sign * Math.abs(current) - distance_m);
+        } else {
+          const left = has_left ? phi_iterate[c - 1] : current, right = has_right ? phi_iterate[c + 1] : current;
+          const up = has_up ? phi_iterate[c - nx] : current, down = has_down ? phi_iterate[c + nx] : current;
+          const back_x = (current - left) / cell_size_m, ahead_x = (right - current) / cell_size_m;
+          const back_y = (current - up) / cell_size_m, ahead_y = (down - current) / cell_size_m;
+          const gradient = sign > 0
+            ? Math.sqrt(Math.max(Math.max(back_x, 0) ** 2, Math.min(ahead_x, 0) ** 2) + Math.max(Math.max(back_y, 0) ** 2, Math.min(ahead_y, 0) ** 2))
+            : Math.sqrt(Math.max(Math.min(back_x, 0) ** 2, Math.max(ahead_x, 0) ** 2) + Math.max(Math.min(back_y, 0) ** 2, Math.max(ahead_y, 0) ** 2));
+          updated = current - pseudo_step * sign * (gradient - 1);
+        }
+        // never move the front: keep the sign of the initial value
+        updated = sign > 0 ? Math.max(updated, 1e-4 * cell_size_m) : Math.min(updated, -1e-4 * cell_size_m);
+        phi[c] = clamp(updated, -band_m, band_m);
+      }
+    }
+  }
+}
+
+function ignite_cell(state, cell, ignition_time_s, arrival_ros_mps) {
+  const params = SUBSTRATE_PARAMS[state.substrate[cell]];
+  const ros = Math.max(arrival_ros_mps, 1e-4);
+  const initial_fuel = state.fuel_load_prefire[cell];
+  state.fire_state[cell] = 2;
+  state.ignition_time_s[cell] = ignition_time_s;
+  state.ros_at_arrival_mps[cell] = ros;
+  const crossing_s = Math.min(1800, state.cell_size_m / ros);
+  const residence_s = params.flame_residence_s * Math.max(1, initial_fuel / params.reference_fuel_load);
+  state.burn_duration_s[cell] = crossing_s + residence_s;
+  const intensity = params.heat_content * params.consumed_fraction * initial_fuel * ros;   // Byram, kW/m
+  state.intensity_kw_m[cell] = intensity;
+  state.max_intensity_kw_m[cell] = Math.max(state.max_intensity_kw_m[cell], intensity);
+  state.burning[state.burning_count++] = cell;
+  state.ignited_count++;
+}
+
+/** Makes a small burning disc in phi around a newly ignited cell (manual ignition or ember landing). */
+function seed_level_set(state, cell) {
+  const { nx, ny, cell_size_m, phi } = state;
+  const band_m = LEVEL_SET_BAND_CELLS * cell_size_m;
+  const x = cell % nx, y = (cell - x) / nx;
+  state.active_box = expand_box(state.active_box, x, y, LEVEL_SET_BAND_CELLS + 2, nx, ny);
+  for (let dy = -LEVEL_SET_BAND_CELLS; dy <= LEVEL_SET_BAND_CELLS; dy++) {
+    for (let dx = -LEVEL_SET_BAND_CELLS; dx <= LEVEL_SET_BAND_CELLS; dx++) {
+      const xn = x + dx, yn = y + dy;
+      if (xn < 0 || yn < 0 || xn >= nx || yn >= ny) continue;
+      const n = yn * nx + xn;
+      if (n !== cell && is_fire_barrier(state, n)) continue;
+      const distance_m = Math.hypot(dx, dy) * cell_size_m - 0.5 * cell_size_m;
+      phi[n] = Math.max(-band_m, Math.min(phi[n], distance_m));
+      const rate = state.ros_head_mps[n] * state.max_upslope_factor[n] / state.heterogeneity[n];
+      if (rate > state.max_spread_rate) state.max_spread_rate = rate;
+    }
+  }
+}
+
+function describe_unburnable(state, cell) {
+  const params = SUBSTRATE_PARAMS[state.substrate[cell]];
+  if (!params.is_flammable) return `${params.name} cannot burn`;
+  if (state.fire_state[cell] >= 2) return "this cell is already burning or burnt";
+  if (state.fuel_load_prefire[cell] < params.min_fuel_load) return "not enough fuel to carry a fire";
+  if (state.ros_head_mps[cell] <= 0) return "fuel is too wet to burn (moisture ≥ extinction)";
+  return null;
+}
+
+/** Manual ignition at the current time. Returns {ok, reason}. */
+function try_ignite(state, cell) {
+  const reason = describe_unburnable(state, cell);
+  if (reason) return { ok: false, reason };
+  ignite_cell(state, cell, state.t_now, state.ros_head_mps[cell] * (1 - state.eccentricity[cell]));
+  seed_level_set(state, cell);
+  return { ok: true, reason: null };
+}
+
+function compact_burning_list(state) {
+  let kept = 0;
+  for (let b = 0; b < state.burning_count; b++) {
+    const c = state.burning[b];
+    if (state.fire_state[c] === 2) state.burning[kept++] = c;
+  }
+  state.burning_count = kept;
+}
+
+/** Spotting [ASSUMPTION parameters]: log-normal distance downwind, ignition probability falls with moisture. */
+function maybe_launch_ember(state, source, time_s, dt, rng) {
+  const intensity = state.intensity_kw_m[source], u10_kmh = state.u10_effective_kmh[source];
+  if (intensity < 3000 || u10_kmh < 10) return;
+  const launch_rate = 2e-5 * state.cell_size_m * state.cell_size_m * (intensity / 1e4);
+  if (rng() >= 1 - Math.exp(-launch_rate * dt)) return;
+  const median_distance_m = 50 * u10_kmh / 10;
+  const distance_m = Math.min(2000, median_distance_m * Math.exp(0.8 * gaussian_sample(rng)));
+  const angle = Math.atan2(state.wind_dir_y[source], state.wind_dir_x[source]) + gaussian_sample(rng) * 10 * Math.PI / 180;
+  const { nx, ny, cell_size_m } = state;
+  const sx = source % nx, sy = (source - sx) / nx;
+  const lx = Math.round(sx + Math.cos(angle) * distance_m / cell_size_m);
+  const ly = Math.round(sy + Math.sin(angle) * distance_m / cell_size_m);
+  if (lx < 0 || ly < 0 || lx >= nx || ly >= ny) return;
+  const landing = ly * nx + lx;
+  let ignited = false;
+  if (describe_unburnable(state, landing) === null) {
+    const ignition_probability = 1 / (1 + Math.exp(0.5 * (state.moisture[landing] - 10)));
+    if (rng() < ignition_probability) {
+      ignite_cell(state, landing, time_s, state.ros_head_mps[landing] * (1 - state.eccentricity[landing]));
+      seed_level_set(state, landing);
+      ignited = true;
+    }
+  }
+  state.ember_events.push({ from: source, to: landing, time_s, ignited });
+  if (state.ember_events.length > 300) state.ember_events.splice(0, state.ember_events.length - 300);
+}
+
+function minmod(a, b) { return a * b <= 0 ? 0 : Math.abs(a) < Math.abs(b) ? a : b; }
+
+/**
+ * Extension of the fire-behaviour parameters off the front: unburnt cells touching burnt ones use their
+ * own fuel, wind and slope; every other band cell borrows those of the nearest front cell. This keeps phi
+ * distance-like where fast and slow fuels meet, so slow fuel is not burnt early by steep phi gradients.
+ * Writes out_source[c] = cell whose parameters drive cell c (or -1).
+ */
+function compute_parameter_sources(state, phi_in, box, out_source) {
+  const { nx, cell_size_m } = state;
+  const band_m = LEVEL_SET_BAND_CELLS * cell_size_m;
+  const layer = state.source_layer;
+  const in_band = (c) => phi_in[c] <= band_m && phi_in[c] > -band_m && !is_fire_barrier(state, c);
+  for (let y = box.y0; y <= box.y1; y++) for (let x = box.x0; x <= box.x1; x++) { out_source[y * nx + x] = -1; layer[y * nx + x] = 0; }
+  const neighbour_list = [0, 0, 0, 0];
+  const fill_neighbours = (x, y) => {
+    neighbour_list[0] = x > box.x0 ? y * nx + x - 1 : -1; neighbour_list[1] = x < box.x1 ? y * nx + x + 1 : -1;
+    neighbour_list[2] = y > box.y0 ? (y - 1) * nx + x : -1; neighbour_list[3] = y < box.y1 ? (y + 1) * nx + x : -1;
+  };
+  // 1. unburnt front cells use their own parameters
+  for (let y = box.y0; y <= box.y1; y++) {
+    for (let x = box.x0; x <= box.x1; x++) {
+      const c = y * nx + x;
+      if (phi_in[c] <= 0 || !in_band(c)) continue;
+      fill_neighbours(x, y);
+      if (neighbour_list.some((n) => n >= 0 && phi_in[n] <= 0)) { out_source[c] = c; layer[c] = 1; }
+    }
+  }
+  // 2. burnt cells touching the front borrow from the slowest neighbouring front cell
+  for (let y = box.y0; y <= box.y1; y++) {
+    for (let x = box.x0; x <= box.x1; x++) {
+      const c = y * nx + x;
+      if (phi_in[c] > 0 || !in_band(c)) continue;
+      fill_neighbours(x, y);
+      let slowest = -1, slowest_rate = Infinity;
+      for (const n of neighbour_list) {
+        if (n < 0 || layer[n] !== 1) continue;
+        const potential = state.ros_head_mps[n] * state.max_upslope_factor[n];
+        if (potential < slowest_rate) { slowest_rate = potential; slowest = n; }
+      }
+      if (slowest >= 0) { out_source[c] = slowest; layer[c] = 2; }
+    }
+  }
+  // 3. spread outwards through the band, one layer per pass, from the neighbour nearest the front
+  for (let pass = 3; pass < LEVEL_SET_BAND_CELLS + 4; pass++) {
+    let changed = false;
+    for (let y = box.y0; y <= box.y1; y++) {
+      for (let x = box.x0; x <= box.x1; x++) {
+        const c = y * nx + x;
+        if (layer[c] || !in_band(c)) continue;
+        fill_neighbours(x, y);
+        let best = -1, best_distance = Infinity;
+        for (const n of neighbour_list) {
+          if (n < 0 || !layer[n] || layer[n] >= pass) continue;
+          const distance = Math.abs(phi_in[n]);
+          if (distance < best_distance) { best_distance = distance; best = n; }
+        }
+        if (best >= 0) { out_source[c] = out_source[best]; layer[c] = pass; changed = true; }
+      }
+    }
+    if (!changed) break;
+  }
+}
+
+/** Level-set Hamiltonian H(p) = |p|·F(p/|p|) using the fire-behaviour parameters of cell `source`. */
+function fire_hamiltonian(state, source, gradient_x, gradient_y) {
+  const length = Math.hypot(gradient_x, gradient_y);
+  return length === 0 ? 0 : length * normal_spread_rate(state, source, gradient_x / length, gradient_y / length);
+}
+
+/**
+ * out_term[c] = H(∇phi) (m/s) and out_rate[c] = the normal spread rate used, for band cells in `box`.
+ * Second-order ENO differences; in each direction the upwind side is used, and where both sides are
+ * upwind (merging fronts, unburnt islands) the faster arrival is taken.
+ */
+function compute_level_set_term(state, phi_in, box, source, out_term, out_rate) {
+  const { nx, ny, cell_size_m } = state;
+  const band_m = LEVEL_SET_BAND_CELLS * cell_size_m;
+  // outside the active box phi is unchanged this step, so read the persistent array there
+  const value = (x, y) => (x < 0 || y < 0 || x >= nx || y >= ny) ? band_m
+    : (x < box.x0 || y < box.y0 || x > box.x1 || y > box.y1) ? state.phi[y * nx + x] : phi_in[y * nx + x];
+  for (let y = box.y0; y <= box.y1; y++) {
+    for (let x = box.x0; x <= box.x1; x++) {
+      const c = y * nx + x;
+      out_term[c] = 0;
+      out_rate[c] = 0;
+      const driver = source[c];
+      if (driver < 0) continue;
+      const centre = phi_in[c];
+      const left = value(x - 1, y), right = value(x + 1, y), up = value(x, y - 1), down = value(x, y + 1);
+      const curvature_x = left - 2 * centre + right, curvature_y = up - 2 * centre + down;
+      const back_x = (centre - left + 0.5 * minmod(value(x - 2, y) - 2 * left + centre, curvature_x)) / cell_size_m;
+      const ahead_x = (right - centre - 0.5 * minmod(curvature_x, centre - 2 * right + value(x + 2, y))) / cell_size_m;
+      const back_y = (centre - up + 0.5 * minmod(value(x, y - 2) - 2 * up + centre, curvature_y)) / cell_size_m;
+      const ahead_y = (down - centre - 0.5 * minmod(curvature_y, centre - 2 * down + value(x, y + 2))) / cell_size_m;
+      const x_first = back_x > 0 ? back_x : ahead_x < 0 ? ahead_x : 0;
+      const x_second = back_x > 0 && ahead_x < 0 ? ahead_x : x_first;
+      const y_first = back_y > 0 ? back_y : ahead_y < 0 ? ahead_y : 0;
+      const y_second = back_y > 0 && ahead_y < 0 ? ahead_y : y_first;
+      let best = fire_hamiltonian(state, driver, x_first, y_first), best_x = x_first, best_y = y_first;
+      if (x_second !== x_first) { const h = fire_hamiltonian(state, driver, x_second, y_first); if (h > best) { best = h; best_x = x_second; best_y = y_first; } }
+      if (y_second !== y_first) {
+        const h = fire_hamiltonian(state, driver, x_first, y_second); if (h > best) { best = h; best_x = x_first; best_y = y_second; }
+        if (x_second !== x_first) { const h2 = fire_hamiltonian(state, driver, x_second, y_second); if (h2 > best) { best = h2; best_x = x_second; best_y = y_second; } }
+      }
+      out_term[c] = best;
+      // spread rate across the front (for intensity and burn time): along the smooth central-difference
+      // normal where the front is well defined, otherwise along the chosen upwind direction
+      const central_x = (right - left) / (2 * cell_size_m), central_y = (down - up) / (2 * cell_size_m);
+      const central_length = Math.hypot(central_x, central_y);
+      const upwind_length = Math.hypot(best_x, best_y);
+      out_rate[c] = central_length > 0.5 ? normal_spread_rate(state, driver, central_x / central_length, central_y / central_length)
+        : upwind_length > 0 ? best / upwind_length : 0;
+    }
+  }
+}
+
+/**
+ * Advances the fire by dt seconds: a Heun (2nd-order Runge–Kutta) level-set step for the front, then
+ * fuel consumption, embers and burn-out. Mutates only the arrays of `state`.
+ */
+function advance_fire(state, options, dt, rng) {
+  const { nx, ny, cell_size_m, fire_state } = state;
+  const t_end = state.t_now + dt;
+  const band_m = LEVEL_SET_BAND_CELLS * cell_size_m;
+  const phi = state.phi, phi_old = state.phi_previous, phi_stage = state.phi_work;
+  const term = state.level_set_term, rate = state.level_set_rate;
+  let max_rate = 0, front_cells = 0;
+  const box = state.active_box;
+  if (box) {
+    for (let y = box.y0; y <= box.y1; y++) for (let x = box.x0; x <= box.x1; x++) {
+      const c = y * nx + x;
+      phi_old[c] = phi[c];
+      if (is_fire_barrier(state, c) && fire_state[c] < 2) phi_old[c] = band_m;
+    }
+    const source = state.parameter_source;
+    compute_parameter_sources(state, phi_old, box, source);
+    compute_level_set_term(state, phi_old, box, source, term, rate);
+    for (let y = box.y0; y <= box.y1; y++) for (let x = box.x0; x <= box.x1; x++) {
+      const c = y * nx + x;
+      phi_stage[c] = Math.max(-band_m, phi_old[c] - dt * term[c]);
+    }
+    const stage_term = state.level_set_stage_term;
+    compute_level_set_term(state, phi_stage, box, source, stage_term, state.level_set_stage_rate);
+    let next_box = null;
+    for (let y = box.y0; y <= box.y1; y++) {
+      for (let x = box.x0; x <= box.x1; x++) {
+        const c = y * nx + x;
+        const before = phi_old[c];
+        const after = Math.max(-band_m, Math.min(band_m, 0.5 * (before + phi_stage[c] - dt * stage_term[c])));
+        phi[c] = after;
+        if (after < band_m && after > -band_m) next_box = expand_box(next_box, x, y, 3, nx, ny);
+        if (before > 0 && !is_fire_barrier(state, c)) {
+          front_cells++;
+          const potential = state.ros_head_mps[c] * state.max_upslope_factor[c] / state.heterogeneity[c];
+          if (potential > max_rate) max_rate = potential;
+          if (after <= 0 && fire_state[c] < 2) {
+            const ignition_time = state.t_now + dt * (before / (before - after));
+            ignite_cell(state, c, ignition_time, arrival_spread_rate(state, x, y, ignition_time, rate[c]));
+          }
+        }
+      }
+    }
+    state.active_box = next_box;
+    // Smearing grows with distance travelled, so redistance after a fixed distance of front movement.
+    state.travel_since_reinit_m += state.max_spread_rate * dt;
+    if (next_box && state.travel_since_reinit_m >= REINIT_INTERVAL_CELLS * cell_size_m) {
+      reinitialize_level_set(state, next_box, REINIT_ITERATIONS);
+      state.travel_since_reinit_m = 0;
+    }
+  }
+
+  // Burning cells consume fuel, may throw embers, and burn out.
+  const burning_at_start = state.burning_count;
+  for (let b = 0; b < burning_at_start; b++) {
+    const c = state.burning[b];
+    if (fire_state[c] !== 2) continue;
+    const params = SUBSTRATE_PARAMS[state.substrate[c]];
+    const elapsed_s = Math.max(0, t_end - state.ignition_time_s[c]);
+    const burnt_fraction = Math.min(1, elapsed_s / state.burn_duration_s[c]);
+    state.fuel_load[c] = state.fuel_load_prefire[c] * (1 - params.consumed_fraction * burnt_fraction);
+    if (options.spotting_enabled && state.substrate[c] === SUBSTRATE.WOODLAND && burnt_fraction < 1) {
+      maybe_launch_ember(state, c, t_end, dt, rng);
+    }
+    if (burnt_fraction >= 1) { fire_state[c] = 3; state.intensity_kw_m[c] = 0; }
+  }
+
+  state.t_now = t_end;
+  state.front_cell_count = front_cells;
+  state.max_spread_rate = max_rate;
+  compact_burning_list(state);
+}
+
+function update_spread_fields(state, wind, options) {
+  compose_wind_fields(state, wind, options);
+  compute_spread_cache(state, options);
+}
+
+function update_fire_wind_feedback(state, wind, options) {
+  compute_fire_wind_perturbation(state, wind, options);
+  update_spread_fields(state, wind, options);
+  state.last_feedback_t = state.t_now;
+}
+
+/** Recomputes the wind (roughness relaxation, terrain factor, fire feedback) and the spread cache. */
+function recompute_wind_fields(state, wind, options) {
+  const toward = wind_toward_unit(wind.from_deg);
+  state.wind_factor.set(compute_wind_factor_field(state.substrate, state.nx, state.ny, state.cell_size_m, toward));
+  state.terrain_wind_factor.set(compute_terrain_wind_factor(state.elevation_m, state.nx, state.ny, state.cell_size_m, toward));
+  compute_fire_wind_perturbation(state, wind, options);
+  update_spread_fields(state, wind, options);
+}
+
+function rebuild_derived_fields(state, wind, options) {
+  compute_terrain_derivatives(state);
+  recompute_wind_fields(state, wind, options);
+}
+
+/** Runs the fire for up to sim_budget_s seconds of simulated time in CFL-limited steps. */
+function run_simulation(state, options, wind, sim_budget_s, rng, max_steps) {
+  let remaining_s = sim_budget_s, steps = 0;
+  while (remaining_s > 1e-6 && steps < max_steps) {
+    if (options.feedback_mode !== "implicit" && state.t_now - state.last_feedback_t >= options.feedback_interval_s) {
+      update_fire_wind_feedback(state, wind, options);
+    }
+    const cfl_dt = options.cfl * state.cell_size_m / Math.max(state.max_spread_rate, 1e-4);
+    const dt = Math.min(remaining_s, options.max_dt_s, cfl_dt);
+    advance_fire(state, options, dt, rng);
+    remaining_s -= dt;
+    steps++;
+  }
+  return { steps, unspent_s: remaining_s };
+}
+
+/* ---------------------------------------------------------------------------
+   9. Editing operations (pure in the sense: explicit inputs, mutate only the given state)
+   --------------------------------------------------------------------------- */
+function brush_cells(nx, ny, centre_x, centre_y, radius, edge) {
+  const cells = [];
+  const reach = Math.ceil(radius);
+  for (let dy = -reach; dy <= reach; dy++) {
+    for (let dx = -reach; dx <= reach; dx++) {
+      const x = centre_x + dx, y = centre_y + dy;
+      if (x < 0 || y < 0 || x >= nx || y >= ny) continue;
+      const distance = Math.hypot(dx, dy);
+      if (distance > radius + 0.5) continue;
+      let weight;
+      if (edge === "gaussian") weight = Math.exp(-2 * (distance / (radius + 0.5)) ** 2);
+      else if (edge === "soft") weight = Math.max(0.1, 1 - distance / (radius + 1));
+      else weight = 1;
+      cells.push({ cell: y * nx + x, weight });
+    }
+  }
+  return cells;
+}
+
+/**
+ * action: {kind: "substrate", substrate_id, keep_fuel} | {kind: "add_fuel"|"remove_fuel"|"dry"|"wet", amount}
+ *         | {kind: "set_fuel"|"set_moisture", value}
+ * Returns {changed, skipped_burning}.
+ */
+function apply_paint_action(state, cells, action) {
+  let changed = 0, skipped_burning = 0;
+  for (const { cell, weight } of cells) {
+    if (state.fire_state[cell] >= 2) { skipped_burning++; continue; }
+    let fuel = state.fuel_load_prefire[cell], moisture = state.moisture[cell];
+    switch (action.kind) {
+      case "substrate":
+        if (weight < 0.5 || state.substrate[cell] === action.substrate_id) continue;
+        state.substrate[cell] = action.substrate_id;
+        if (!action.keep_fuel) {
+          fuel = SUBSTRATE_PARAMS[action.substrate_id].default_fuel_load;
+          moisture = SUBSTRATE_PARAMS[action.substrate_id].default_moisture;
+        }
+        break;
+      case "add_fuel": fuel += action.amount * weight; break;
+      case "remove_fuel": fuel -= action.amount * weight; break;
+      case "dry": moisture -= action.amount * weight; break;
+      case "wet": moisture += action.amount * weight; break;
+      case "set_fuel": fuel += (action.value - fuel) * weight; break;
+      case "set_moisture": moisture += (action.value - moisture) * weight; break;
+      default: continue;
+    }
+    fuel = clamp(fuel, FUEL_LIMITS.min, FUEL_LIMITS.max);
+    moisture = clamp(moisture, MOISTURE_LIMITS.min, MOISTURE_LIMITS.max);
+    state.fuel_load_prefire[cell] = fuel;
+    state.fuel_load[cell] = fuel;
+    state.moisture[cell] = moisture;
+    changed++;
+  }
+  return { changed, skipped_burning };
+}
+
+/** action: {kind: "raise"|"lower"|"smooth"|"flatten", amount_m, level_m}. Returns the list of edited cells. */
+function apply_terrain_action(state, cells, action) {
+  const { nx, ny, elevation_m } = state;
+  const edited = [];
+  const original = action.kind === "smooth" ? Float32Array.from(elevation_m) : null;
+  for (const { cell, weight } of cells) {
+    let height = elevation_m[cell];
+    if (action.kind === "raise") height += action.amount_m * weight;
+    else if (action.kind === "lower") height -= action.amount_m * weight;
+    else if (action.kind === "flatten") height += (action.level_m - height) * weight * 0.5;
+    else if (action.kind === "smooth") {
+      const x = cell % nx, y = (cell - x) / nx;
+      let sum = 0, count = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xn = x + dx, yn = y + dy;
+        if (xn < 0 || yn < 0 || xn >= nx || yn >= ny) continue;
+        sum += original[yn * nx + xn]; count++;
+      }
+      height += (sum / count - height) * weight * 0.5;
+    }
+    elevation_m[cell] = clamp(height, -1000, 5000);
+    edited.push(cell);
+  }
+  return edited;
+}
+
+/**
+ * edit: {substrate_id: number|null, keep_fuel, fuel: {mode, value}|null, moisture: {mode, value}|null,
+ *        elevation: {mode, value}|null}   with mode "set" | "scale" | "add".
+ * Returns {elevation_changed: cell[], skipped_burning}.
+ */
+function apply_cell_edits(state, cells, edit) {
+  const apply_numeric = (current, change) =>
+    change.mode === "set" ? change.value : change.mode === "scale" ? current * change.value : current + change.value;
+  const elevation_changed = [];
+  let skipped_burning = 0;
+  for (const cell of cells) {
+    if (edit.elevation) { state.elevation_m[cell] = clamp(apply_numeric(state.elevation_m[cell], edit.elevation), -1000, 5000); elevation_changed.push(cell); }
+    const touches_fuel = edit.substrate_id !== null || edit.fuel || edit.moisture;
+    if (!touches_fuel) continue;
+    if (state.fire_state[cell] >= 2) { skipped_burning++; continue; }
+    if (edit.substrate_id !== null && edit.substrate_id !== state.substrate[cell]) {
+      if (edit.keep_fuel) state.substrate[cell] = edit.substrate_id;
+      else set_cell_to_substrate_defaults(state, cell, edit.substrate_id);
+    }
+    if (edit.fuel) state.fuel_load_prefire[cell] = clamp(apply_numeric(state.fuel_load_prefire[cell], edit.fuel), FUEL_LIMITS.min, FUEL_LIMITS.max);
+    if (edit.moisture) state.moisture[cell] = clamp(apply_numeric(state.moisture[cell], edit.moisture), MOISTURE_LIMITS.min, MOISTURE_LIMITS.max);
+    state.fuel_load[cell] = state.fuel_load_prefire[cell];
+  }
+  return { elevation_changed, skipped_burning };
+}
+</script>
+
+<!-- ======================================================================
+     SELF-TESTS: run from the "Model self-tests" panel, or open index.html?test=1
+     ====================================================================== -->
+<script id="test-script">
+"use strict";
+
+function make_test_state(nx, ny, cell_size_m, configure_cell) {
+  const state = new GridState(nx, ny, cell_size_m);
+  for (let c = 0; c < state.cell_count; c++) {
+    state.substrate[c] = SUBSTRATE.GRASS;
+    state.fuel_load_prefire[c] = 0.45;
+    state.fuel_load[c] = 0.45;
+    state.moisture[c] = 5;
+    state.heterogeneity[c] = 1;
+    if (configure_cell) configure_cell(state, c, c % nx, Math.floor(c / nx));
+  }
+  return state;
+}
+
+function test_options(overrides) {
+  return { ...default_model_options(), spotting_enabled: false, terrain_wind_enabled: false, ...overrides };
+}
+
+function run_test_fire(state, options, wind, until_s, rng) {
+  while (state.t_now < until_s - 1e-9) run_simulation(state, options, wind, Math.min(600, until_s - state.t_now), rng, 1e6);
+}
+
+/** Bilinear interpolation of arrival time at fractional cell coordinates; Infinity if not all corners ignited. */
+function sample_arrival_time(state, x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const at = (xx, yy) => state.ignition_time_s[yy * state.nx + xx];
+  const t00 = at(ix, iy), t10 = at(ix + 1, iy), t01 = at(ix, iy + 1), t11 = at(ix + 1, iy + 1);
+  return (t00 * (1 - fx) + t10 * fx) * (1 - fy) + (t01 * (1 - fx) + t11 * fx) * fy;
+}
+
+function run_self_tests() {
+  const results = [];
+  const record = (name, pass, detail) => results.push({ name, pass, detail });
+  const rng = mulberry32(7);
+
+  // 0. ROS sanity against published values.
+  {
+    const grass_kmh = grass_ros_mps(30, 5, 0.45, 100) * 3.6;
+    const forest_kmh = forest_ros_mps(30, 5, 1.25, SUBSTRATE_PARAMS[SUBSTRATE.WOODLAND]) * 3.6;
+    record("Head ROS: grass 30 km/h, 5% ≈ 8.2 km/h; woodland ≈ 1.84 km/h",
+      Math.abs(grass_kmh - 8.2) < 0.25 && Math.abs(forest_kmh - 1.84) < 0.06,
+      `grass ${grass_kmh.toFixed(2)} km/h, woodland ${forest_kmh.toFixed(2)} km/h`);
+    record("Moisture of extinction stops spread", grass_ros_mps(30, 25, 0.45, 100) === 0 && forest_ros_mps(30, 26, 1.25, SUBSTRATE_PARAMS[1]) === 0, "grass 25%, woodland 26% → 0");
+  }
+
+  // 1. No wind, flat grass: circular fire.
+  {
+    const options = test_options(), wind = { speed_kmh: 0, from_deg: 270 };
+    const state = make_test_state(101, 101, 10);
+    rebuild_derived_fields(state, wind, options);
+    try_ignite(state, 50 * 101 + 50);
+    const r0 = state.ros_head_mps[50 * 101 + 50];
+    run_test_fire(state, options, wind, 1.15 * 320 / r0, rng);
+    const times = [];
+    for (let angle_deg = 0; angle_deg < 360; angle_deg += 7.5) {
+      const a = angle_deg * Math.PI / 180;
+      times.push(sample_arrival_time(state, 50 + 30 * Math.cos(a), 50 + 30 * Math.sin(a)));
+    }
+    const mean = times.reduce((s, t) => s + t, 0) / times.length;
+    const anisotropy = (Math.max(...times) - Math.min(...times)) / mean;
+    const expected = 300 / r0;
+    record("No wind: fire is circular (anisotropy < 3%)", anisotropy < 0.03 && Math.abs(mean / expected - 1) < 0.03,
+      `anisotropy ${(anisotropy * 100).toFixed(2)}%, arrival at 300 m ${mean.toFixed(0)} s vs ${expected.toFixed(0)} s expected`);
+  }
+
+  // 2. 30 km/h wind: head ROS and length-to-breadth.
+  const run_wind_case = (cfl, until_s) => {
+    const options = test_options({ cfl }), wind = { speed_kmh: 30, from_deg: 270 };
+    const state = make_test_state(181, 91, 10);
+    rebuild_derived_fields(state, wind, options);
+    try_ignite(state, 45 * 181 + 20);
+    run_test_fire(state, options, wind, until_s, mulberry32(3));
+    return state;
+  };
+  {
+    const state = run_wind_case(0.5, 600);
+    const r_head = state.ros_head_mps[45 * 181 + 20];
+    const t60 = sample_arrival_time(state, 60, 45), t140 = sample_arrival_time(state, 140, 45);
+    const measured = 800 / (t140 - t60);
+    let x_min = Infinity, x_max = -Infinity, y_min = Infinity, y_max = -Infinity;
+    for (let c = 0; c < state.cell_count; c++) {
+      if (state.ignition_time_s[c] > t140) continue;
+      const x = c % 181, y = Math.floor(c / 181);
+      x_min = Math.min(x_min, x); x_max = Math.max(x_max, x); y_min = Math.min(y_min, y); y_max = Math.max(y_max, y);
+    }
+    const ratio = (x_max - x_min + 1) / (y_max - y_min + 1), expected_ratio = length_to_breadth(30);
+    record("30 km/h: head speed matches head ROS (±3%)", Math.abs(measured / r_head - 1) < 0.03,
+      `measured ${(measured * 3.6).toFixed(2)} km/h vs ${(r_head * 3.6).toFixed(2)} km/h`);
+    record("30 km/h: length-to-breadth ≈ Alexander (±12%)", Math.abs(ratio / expected_ratio - 1) < 0.12,
+      `measured ${ratio.toFixed(2)} vs ${expected_ratio.toFixed(2)}`);
+  }
+  {
+    const speeds = [];
+    for (const from_deg of [270, 300, 337.5]) {
+      const options = test_options(), wind = { speed_kmh: 30, from_deg };
+      const state = make_test_state(161, 161, 10);
+      rebuild_derived_fields(state, wind, options);
+      try_ignite(state, 80 * 161 + 80);
+      run_test_fire(state, options, wind, 320, mulberry32(4));
+      const toward = wind_toward_unit(from_deg);
+      const t = sample_arrival_time(state, 80 + 60 * toward.x, 80 + 60 * toward.y);
+      speeds.push(600 / t * 3.6);
+    }
+    const spread = (Math.max(...speeds) - Math.min(...speeds)) / Math.min(...speeds);
+    record("Rotating the wind leaves head speed unchanged (±3%)", spread < 0.03,
+      `from 270° / 300° / 337.5°: ${speeds.map((s) => s.toFixed(2)).join(" / ")} km/h`);
+  }
+
+  // 3. Time-step independence: arrival times at head, flank and back points.
+  {
+    const coarse = run_wind_case(0.5, 600), fine = run_wind_case(0.25, 600);
+    const points = [[140, 45, "head"], [60, 30, "flank"], [16, 45, "back"]];
+    const differences = points.map(([x, y]) => Math.abs(sample_arrival_time(coarse, x, y) / sample_arrival_time(fine, x, y) - 1));
+    const worst = Math.max(...differences);
+    record("CFL 0.5 vs 0.25: arrival times within 1%", worst < 0.01,
+      points.map(([, , name], i) => `${name} ${(differences[i] * 100).toFixed(2)}%`).join(", "));
+  }
+
+  // 4. One-cell diagonal road holds without spotting.
+  {
+    const options = test_options(), wind = { speed_kmh: 30, from_deg: 45 };
+    const state = make_test_state(81, 81, 10, (s, c, x, y) => { if (x === y) set_cell_to_substrate_defaults(s, c, SUBSTRATE.ROAD); });
+    rebuild_derived_fields(state, wind, options);
+    try_ignite(state, 20 * 81 + 60);
+    run_test_fire(state, options, wind, 1500, rng);
+    let crossed = 0, burnt = 0;
+    for (let c = 0; c < state.cell_count; c++) {
+      if (state.fire_state[c] < 2) continue;
+      burnt++;
+      if (c % 81 < Math.floor(c / 81)) crossed++;
+    }
+    record("1-cell diagonal road stops the fire (spotting off)", crossed === 0 && burnt > 500, `${burnt} cells burnt, ${crossed} across the road`);
+  }
+
+  // 5. Slope: uniform 15° slope, no wind.
+  {
+    const tan15 = Math.tan(15 * Math.PI / 180);
+    const options = test_options(), wind = { speed_kmh: 0, from_deg: 270 };
+    const state = make_test_state(101, 101, 10, (s, c, x, y) => { s.elevation_m[c] = tan15 * y * 10; });
+    rebuild_derived_fields(state, wind, options);
+    try_ignite(state, 50 * 101 + 50);
+    const r0 = state.ros_head_mps[50 * 101 + 50];
+    run_test_fire(state, options, wind, 1.2 * 260 / (0.5 * r0), rng);
+    const up_rate = 150 / (sample_arrival_time(state, 50, 75) - sample_arrival_time(state, 50, 60));
+    const down_rate = 150 / (sample_arrival_time(state, 50, 25) - sample_arrival_time(state, 50, 40));
+    const cross_rate = 150 / (sample_arrival_time(state, 75, 50) - sample_arrival_time(state, 60, 50));
+    const ratio = up_rate / down_rate, expected = slope_factor(15) / slope_factor(-15);
+    record("15° slope: upslope/downslope spread ≈ 5.6 (±15%)", Math.abs(ratio / expected - 1) < 0.15,
+      `ratio ${ratio.toFixed(2)} (expected ${expected.toFixed(2)}); cross-slope / flat ROS = ${(cross_rate / r0).toFixed(2)}`);
+  }
+
+  // 6. Max-slope editor constraint.
+  {
+    const check = (direction) => {
+      const nx = 51, ny = 51, cell = 10, max_slope = 30;
+      const elevation = new Float32Array(nx * ny);
+      const centre = 25 * nx + 25;
+      elevation[centre] = direction === "raise" ? 200 : -200;
+      enforce_max_slope(elevation, nx, ny, cell, max_slope, [centre], direction);
+      const tan_max = Math.tan(max_slope * Math.PI / 180);
+      let worst = 0, total = 0;
+      for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+        total += elevation[y * nx + x];
+        for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+          const xn = x + dx, yn = y + dy;
+          if (xn >= nx || yn < 0 || yn >= ny) continue;
+          const excess = Math.abs(elevation[yn * nx + xn] - elevation[y * nx + x]) - tan_max * cell * Math.hypot(dx, dy);
+          worst = Math.max(worst, excess);
+        }
+      }
+      return { worst, total };
+    };
+    const raised = check("raise"), lowered = check("lower");
+    record("Max-slope editor: no slope steeper than the limit; raise/lower symmetric",
+      raised.worst < 1e-3 && lowered.worst < 1e-3 && Math.abs(raised.total + lowered.total) < 1e-2 * Math.abs(raised.total),
+      `worst excess ${Math.max(raised.worst, lowered.worst).toExponential(1)} m; volume +${raised.total.toFixed(0)} / ${lowered.total.toFixed(0)} m·cells`);
+  }
+
+  // 7. Wind sheltering by woodland.
+  {
+    const nx = 200, ny = 20;
+    const substrate = new Uint8Array(nx * ny);
+    for (let c = 0; c < substrate.length; c++) { const x = c % nx; if (x >= 50 && x < 100) substrate[c] = SUBSTRATE.WOODLAND; }
+    const factor = compute_wind_factor_field(substrate, nx, ny, 10, wind_toward_unit(270));
+    const inside = factor[10 * nx + 95], downstream = factor[10 * nx + 145];
+    record("Wind factor: 0.35 inside woodland, recovers to ≈0.95 450 m downwind",
+      Math.abs(inside - 0.35) < 0.02 && downstream > 0.92 && downstream < 0.99,
+      `inside ${inside.toFixed(3)}, 450 m downstream ${downstream.toFixed(3)}`);
+  }
+
+  // 8. Fire–wind feedback.
+  {
+    const wind = { speed_kmh: 10, from_deg: 270 };
+    const state = make_test_state(101, 101, 10);
+    const quiet = ["implicit", "indraft", "plume"].every((mode) => {
+      compute_fire_wind_perturbation(state, wind, test_options({ feedback_mode: mode }));
+      return state.fire_du.every((v) => v === 0) && state.fire_dv.every((v) => v === 0);
+    });
+    record("Feedback: no fire → identical wind in all modes", quiet, quiet ? "all perturbations zero" : "non-zero perturbation without fire");
+
+    rebuild_derived_fields(state, wind, test_options());
+    for (let y = 40; y <= 60; y++) for (let x = 45; x <= 55; x++) try_ignite(state, y * 101 + x);
+    const flank_cell = 32 * 101 + 50;   // north of the burning patch
+    const inward = {};
+    for (const mode of ["indraft", "plume"]) {
+      compute_fire_wind_perturbation(state, wind, test_options({ feedback_mode: mode }));
+      inward[mode] = state.fire_dv[flank_cell];
+    }
+    record("Feedback: indraft and plume pull air towards the fire", inward.indraft > 0 && inward.plume > 0,
+      `southward perturbation north of fire: indraft ${inward.indraft.toFixed(2)} m/s, plume ${inward.plume.toFixed(2)} m/s`);
+  }
+  return results;
+}
+
+function format_test_results(results) {
+  const passed = results.filter((r) => r.pass).length;
+  return results.map((r) => `${r.pass ? "PASS" : "FAIL"}  ${r.name}\n      ${r.detail}`).join("\n")
+    + `\n\n${passed}/${results.length} passed`;
+}
+</script>
+
+<!-- ======================================================================
+     APP: user interface, rendering and interaction
+     ====================================================================== -->
+<script id="app-script">
+"use strict";
+
+const element = (id) => document.getElementById(id);
+
+/* ---------------- colour maps and layers ---------------- */
+const COLOUR_MAPS = {
+  fuel: [[0, [247, 243, 226]], [0.3, [219, 193, 120]], [0.6, [156, 112, 52]], [1, [68, 38, 14]]],
+  moisture: [[0, [150, 60, 25]], [0.25, [232, 186, 105]], [0.5, [205, 232, 205]], [1, [28, 78, 170]]],
+  elevation: [[0, [64, 118, 82]], [0.35, [150, 172, 104]], [0.65, [176, 136, 92]], [1, [245, 244, 238]]],
+  slope: [[0, [250, 250, 250]], [0.5, [192, 150, 212]], [1, [88, 28, 128]]],
+  wind: [[0, [244, 249, 255]], [0.5, [108, 168, 220]], [1, [38, 28, 118]]],
+  heat: [[0, [22, 10, 44]], [0.3, [122, 30, 102]], [0.6, [228, 90, 40]], [0.85, [250, 190, 40]], [1, [255, 255, 205]]],
+  viridis: [[0, [68, 1, 84]], [0.25, [59, 82, 139]], [0.5, [33, 145, 140]], [0.75, [94, 201, 98]], [1, [253, 231, 37]]],
+};
+
+function sample_colour_map(stops, t, out) {
+  const value = clamp(t, 0, 1);
+  let i = 1;
+  while (i < stops.length - 1 && stops[i][0] < value) i++;
+  const [t0, c0] = stops[i - 1], [t1, c1] = stops[i];
+  const f = (value - t0) / Math.max(t1 - t0, 1e-9);
+  out[0] = c0[0] + (c1[0] - c0[0]) * f;
+  out[1] = c0[1] + (c1[1] - c0[1]) * f;
+  out[2] = c0[2] + (c1[2] - c0[2]) * f;
+}
+
+const FIRE_BURNING_LEGEND = "rgb(250,170,40)", FIRE_BURNT_LEGEND = "rgb(52,46,44)";
+
+// Each continuous layer: value(state, c, app) -> number or NaN; range(app) -> [min, max].
+const LAYERS = {
+  substrate: { label: "Substrate (with hillshade)", kind: "categorical", fire_overlay: true },
+  elevation: { label: "Elevation", units: "m", colour_map: "elevation", fire_overlay: true, shaded: true,
+    value: (s, c) => s.elevation_m[c], range: (app) => app.elevation_range },
+  slope: { label: "Slope", units: "°", colour_map: "slope", fire_overlay: true,
+    value: (s, c) => s.slope_deg[c], range: () => [0, 35] },
+  fuel: { label: "Fuel load (current)", units: "kg/m²", colour_map: "fuel", fire_overlay: false, show_nonflammable: true,
+    value: (s, c) => s.fuel_load[c], range: () => [0, 3] },
+  moisture: { label: "Fuel moisture", units: "%", colour_map: "moisture", fire_overlay: true, show_nonflammable: true,
+    value: (s, c) => s.moisture[c], range: () => [0, 30] },
+  wind: { label: "Near-surface wind speed", units: "km/h", colour_map: "wind", fire_overlay: true,
+    value: (s, c) => Math.hypot(s.surface_wind_u[c], s.surface_wind_v[c]) * 3.6,
+    range: (app) => [0, Math.max(10, app.wind.speed_kmh * 1.3)] },
+  ros: { label: "Head-fire rate of spread (potential)", units: "km/h", colour_map: "heat", log: true, fire_overlay: true, show_nonflammable: true,
+    value: (s, c) => s.ros_head_mps[c] > 0 ? s.ros_head_mps[c] * 3.6 : NaN, range: () => [0.01, 10] },
+  intensity: { label: "Fireline intensity (burning now)", units: "kW/m", colour_map: "heat", log: true, fire_overlay: false,
+    value: (s, c) => s.fire_state[c] === 2 ? s.intensity_kw_m[c] : NaN, range: () => [100, 100000] },
+  max_intensity: { label: "Peak fireline intensity", units: "kW/m", colour_map: "heat", log: true, fire_overlay: false,
+    value: (s, c) => s.max_intensity_kw_m[c] > 0 ? s.max_intensity_kw_m[c] : NaN, range: () => [100, 100000] },
+  arrival: { label: "Fire arrival time", units: "min", colour_map: "viridis", fire_overlay: false,
+    value: (s, c) => s.fire_state[c] >= 2 ? s.ignition_time_s[c] / 60 : NaN, range: (app) => [0, Math.max(1, app.state.t_now / 60)] },
+};
+
+const PAINT_ACTIONS = [
+  ...SUBSTRATE_PARAMS.map((p, id) => ({ key: `substrate-${id}`, label: p.name[0].toUpperCase() + p.name.slice(1), swatch: p.colour })),
+  { key: "add_fuel", label: "+ Add fuel (dead wood)" },
+  { key: "remove_fuel", label: "− Remove fuel" },
+  { key: "dry", label: "☀ Dry out" },
+  { key: "wet", label: "💧 Wet down" },
+  { key: "set_fuel", label: "Set fuel =" },
+  { key: "set_moisture", label: "Set moisture =" },
+];
+
+/* ---------------- app state ---------------- */
+function create_app() {
+  return {
+    state: null,
+    options: default_model_options(),
+    wind: { speed_kmh: 30, from_deg: 315 },
+    seed: 1234, nx: 200, ny: 200, cell_size_m: 10,
+    mode: "paint", paint_action: "substrate-1", terrain_action: "raise",
+    brush_radius: 3, brush_edge: "hard", max_slope_deg: 30,
+    layer: "substrate", show_wind_arrows: true, show_contours: false,
+    selection: null, ignition_markers: new Set(),
+    running: false, time_scale: 60, lagging: false,
+    undo_stack: [], redo_stack: [],
+    rng: mulberry32(2024),
+    stroke: null, select_drag: null, hover_cell: -1, inspected_cell: -1,
+    needs_render: true, wind_dirty: false, elevation_range: [0, 1],
+    grid_canvas: document.createElement("canvas"), image_data: null,
+    last_frame_ms: 0, last_panel_update_ms: 0,
+  };
+}
+
+const app = create_app();
+const map_canvas = element("map-canvas");
+const map_context = map_canvas.getContext("2d");
+
+/* ---------------- landscape lifecycle ---------------- */
+function new_landscape(app, kind) {
+  app.running = false;
+  app.state = new GridState(app.nx, app.ny, app.cell_size_m);
+  if (kind === "flat") make_flat_grass_landscape(app.state, app.seed);
+  else generate_landscape(app.state, app.seed);
+  app.selection = new Uint8Array(app.state.cell_count);
+  app.ignition_markers.clear();
+  app.undo_stack = []; app.redo_stack = [];
+  app.inspected_cell = -1;
+  app.grid_canvas.width = app.nx; app.grid_canvas.height = app.ny;
+  app.image_data = app.grid_canvas.getContext("2d").createImageData(app.nx, app.ny);
+  rebuild_derived_fields(app.state, app.wind, app.options);
+  update_elevation_range(app);
+  resize_canvas(app);
+  update_selection_panel(app);
+  app.needs_render = true;
+}
+
+function update_elevation_range(app) {
+  let low = Infinity, high = -Infinity;
+  for (const h of app.state.elevation_m) { if (h < low) low = h; if (h > high) high = h; }
+  app.elevation_range = [low, Math.max(high, low + 1)];
+}
+
+/* ---------------- undo ---------------- */
+function snapshot_landscape(state) {
+  return {
+    substrate: state.substrate.slice(), elevation_m: state.elevation_m.slice(),
+    fuel_load_prefire: state.fuel_load_prefire.slice(), fuel_load: state.fuel_load.slice(), moisture: state.moisture.slice(),
+  };
+}
+function restore_landscape(state, snapshot) {
+  for (const key of Object.keys(snapshot)) state[key].set(snapshot[key]);
+}
+function push_undo(app) {
+  app.undo_stack.push(snapshot_landscape(app.state));
+  if (app.undo_stack.length > 20) app.undo_stack.shift();
+  app.redo_stack = [];
+}
+function undo_or_redo(app, from_stack, to_stack) {
+  if (!from_stack.length) return;
+  to_stack.push(snapshot_landscape(app.state));
+  restore_landscape(app.state, from_stack.pop());
+  rebuild_derived_fields(app.state, app.wind, app.options);
+  update_elevation_range(app);
+  update_selection_panel(app);
+  app.needs_render = true;
+}
+
+/* ---------------- refresh helpers ---------------- */
+function refresh_wind(app) { recompute_wind_fields(app.state, app.wind, app.options); app.needs_render = true; }
+function refresh_spread(app) { update_spread_fields(app.state, app.wind, app.options); app.needs_render = true; }
+function refresh_terrain(app) {
+  compute_terrain_derivatives(app.state);
+  update_elevation_range(app);
+  app.needs_render = true;
+}
+
+/* ---------------- toast ---------------- */
+let toast_timer = null;
+function show_toast(message) {
+  const toast = element("toast");
+  toast.textContent = message;
+  toast.classList.add("visible");
+  clearTimeout(toast_timer);
+  toast_timer = setTimeout(() => toast.classList.remove("visible"), 3200);
+}
+
+/* ---------------- simulation control ---------------- */
+function ignite_markers(app) {
+  const failures = [];
+  for (const cell of app.ignition_markers) {
+    const result = try_ignite(app.state, cell);
+    if (!result.ok && app.state.fire_state[cell] < 2) failures.push(result.reason);
+  }
+  if (failures.length) show_toast(`${failures.length} ignition point(s) could not light: ${failures[0]}`);
+}
+
+function start_or_pause(app) {
+  if (app.running) { app.running = false; update_run_button(app); return; }
+  if (app.state.ignited_count === 0) {
+    if (app.ignition_markers.size === 0) { show_toast("Add ignition points first (Ignite tool, key 4), then press Start."); set_mode(app, "ignite"); return; }
+    ignite_markers(app);
+    if (app.state.ignited_count === 0) return;
+  }
+  app.running = true;
+  update_run_button(app);
+}
+
+function step_simulation(app) {
+  if (app.state.ignited_count === 0) ignite_markers(app);
+  if (app.state.ignited_count === 0) { show_toast("Add ignition points first."); return; }
+  run_simulation(app.state, app.options, app.wind, 10, app.rng, 1000);
+  app.needs_render = true;
+}
+
+function reset_fire_keep_landscape(app) {
+  app.running = false;
+  reset_fire(app.state);
+  refresh_wind(app);
+  update_run_button(app);
+}
+
+function update_run_button(app) {
+  element("btn-run").textContent = app.running ? "❚❚ Pause" : app.state.ignited_count ? "▶ Resume" : "▶ Start";
+}
+
+/* ---------------- tool modes ---------------- */
+function set_mode(app, mode) {
+  app.mode = mode;
+  for (const button of document.querySelectorAll(".mode-tabs button")) button.classList.toggle("active", button.dataset.mode === mode);
+  for (const name of ["paint", "terrain", "select", "ignite", "inspect"]) element(`tool-${name}`).classList.toggle("visible", name === mode);
+  element("brush-controls").style.display = mode === "paint" || mode === "terrain" ? "" : "none";
+  element("brush-edge-row").style.display = mode === "paint" ? "" : "none";
+  if (mode === "select") update_selection_panel(app);
+  if (mode === "inspect") update_cell_inspector(app);
+  map_canvas.style.cursor = mode === "inspect" ? "help" : "crosshair";
+  app.needs_render = true;
+}
+
+function read_number(id, fallback) {
+  const value = parseFloat(element(id).value);
+  return Number.isFinite(value) ? value : fallback;
+}
+
+function current_paint_action(app) {
+  const key = app.paint_action;
+  if (key.startsWith("substrate-")) return { kind: "substrate", substrate_id: Number(key.split("-")[1]), keep_fuel: element("keep-fuel").checked };
+  if (key === "add_fuel" || key === "remove_fuel") return { kind: key, amount: read_number("fuel-step", 0.25) };
+  if (key === "dry" || key === "wet") return { kind: key, amount: read_number("moisture-step", 2) };
+  if (key === "set_fuel") return { kind: key, value: read_number("fuel-set", 1) };
+  return { kind: "set_moisture", value: read_number("moisture-set", 10) };
+}
+
+/* ---------------- strokes (paint & terrain) ---------------- */
+function begin_stroke(app, cell) {
+  push_undo(app);
+  app.stroke = { last_cell: -1, flatten_level_m: app.state.elevation_m[cell], skipped_burning: 0 };
+  apply_stroke_at(app, cell);
+  app.stroke.timer = setInterval(() => { if (app.stroke && app.hover_cell >= 0) apply_stroke_at(app, app.hover_cell); }, 90);
+}
+
+function apply_stroke_at(app, cell) {
+  const { state } = app;
+  const x = cell % state.nx, y = (cell - x) / state.nx;
+  app.stroke.last_cell = cell;
+  if (app.mode === "paint") {
+    const cells = brush_cells(state.nx, state.ny, x, y, app.brush_radius, app.brush_edge);
+    const result = apply_paint_action(state, cells, current_paint_action(app));
+    app.stroke.skipped_burning += result.skipped_burning;
+    if (result.changed) refresh_spread(app);
+  } else if (app.mode === "terrain") {
+    const cells = brush_cells(state.nx, state.ny, x, y, app.brush_radius, "gaussian");
+    const action = { kind: app.terrain_action, amount_m: read_number("height-step", 2), level_m: app.stroke.flatten_level_m };
+    const edited = apply_terrain_action(state, cells, action);
+    const direction = action.kind === "raise" ? "raise" : action.kind === "lower" ? "lower" : "both";
+    enforce_max_slope(state.elevation_m, state.nx, state.ny, state.cell_size_m, app.max_slope_deg, edited, direction);
+    refresh_terrain(app);
+  }
+}
+
+function end_stroke(app) {
+  if (!app.stroke) return;
+  clearInterval(app.stroke.timer);
+  if (app.stroke.skipped_burning) show_toast("Burning or burnt cells can't be edited. Reset the fire first.");
+  app.stroke = null;
+  refresh_wind(app);
+  update_selection_panel(app);
+  update_cell_inspector(app);
+}
+
+/* ---------------- selection ---------------- */
+function selected_cells(app) {
+  const cells = [];
+  for (let c = 0; c < app.selection.length; c++) if (app.selection[c]) cells.push(c);
+  return cells;
+}
+
+function apply_selection_rectangle(app, start_cell, end_cell, operation) {
+  const nx = app.state.nx;
+  const x0 = Math.min(start_cell % nx, end_cell % nx), x1 = Math.max(start_cell % nx, end_cell % nx);
+  const y0 = Math.min(Math.floor(start_cell / nx), Math.floor(end_cell / nx)), y1 = Math.max(Math.floor(start_cell / nx), Math.floor(end_cell / nx));
+  if (operation === "replace") app.selection.fill(0);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) app.selection[y * nx + x] = operation === "subtract" ? 0 : 1;
+  update_selection_panel(app);
+  app.needs_render = true;
+}
+
+function substrate_options_html(selected_id, include_unchanged) {
+  const unchanged = include_unchanged ? `<option value="">(unchanged)</option>` : "";
+  return unchanged + SUBSTRATE_PARAMS.map((p, id) => `<option value="${id}" ${id === selected_id ? "selected" : ""}>${p.name}</option>`).join("");
+}
+
+function fire_state_name(state, cell) {
+  return ["unburnt", "unburnt (next to fire)", "burning", "burnt"][state.fire_state[cell]];
+}
+
+function update_selection_panel(app) {
+  const container = element("selection-inspector");
+  if (!app.state || app.mode !== "select") return;
+  const cells = selected_cells(app);
+  const { state } = app;
+  if (cells.length === 0) { container.innerHTML = `<p class="hint">Nothing selected.</p>`; return; }
+  if (cells.length === 1) {
+    const c = cells[0], x = c % state.nx, y = Math.floor(c / state.nx);
+    container.innerHTML = `
+      <p><b>Cell (${x}, ${y})</b> · ${fire_state_name(state, c)}</p>
+      <div class="edit-row"><span>Substrate</span><select id="single-substrate">${substrate_options_html(state.substrate[c], false)}</select><span></span></div>
+      <div class="edit-row"><span>Elevation</span><input type="number" id="single-elevation" step="1" value="${state.elevation_m[c].toFixed(1)}"><span>m</span></div>
+      <div class="edit-row"><span>Fuel load</span><input type="number" id="single-fuel" step="0.05" min="0" max="5" value="${state.fuel_load_prefire[c].toFixed(3)}"><span>kg/m²</span></div>
+      <div class="edit-row"><span>Moisture</span><input type="number" id="single-moisture" step="0.5" min="2" max="200" value="${state.moisture[c].toFixed(1)}"><span>%</span></div>
+      <button id="single-apply" class="primary">Apply</button>`;
+    return;
+  }
+  const counts = new Array(SUBSTRATE_PARAMS.length).fill(0);
+  const stats = { fuel: [0, Infinity, -Infinity], moisture: [0, Infinity, -Infinity], elevation: [0, Infinity, -Infinity] };
+  const accumulate = (entry, v) => { entry[0] += v; entry[1] = Math.min(entry[1], v); entry[2] = Math.max(entry[2], v); };
+  for (const c of cells) {
+    counts[state.substrate[c]]++;
+    accumulate(stats.fuel, state.fuel_load_prefire[c]);
+    accumulate(stats.moisture, state.moisture[c]);
+    accumulate(stats.elevation, state.elevation_m[c]);
+  }
+  const row = (label, entry, digits, units) =>
+    `<tr><td>${label} (${units})</td><td>${(entry[0] / cells.length).toFixed(digits)}</td><td>${entry[1].toFixed(digits)}</td><td>${entry[2].toFixed(digits)}</td></tr>`;
+  const histogram = counts.map((n, id) => n ? `<span class="legend-item"><span class="swatch" style="background:rgb(${SUBSTRATE_PARAMS[id].colour})"></span>${SUBSTRATE_PARAMS[id].name} ${n}</span>` : "").join(" ");
+  const mode_select = (id, modes) => `<select id="${id}"><option value="">(unchanged)</option>${modes.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>`;
+  container.innerHTML = `
+    <p><b>${cells.length} cells</b> · ${(cells.length * state.cell_size_m ** 2 / 1e4).toFixed(2)} ha</p>
+    <div>${histogram}</div>
+    <table><tr><th></th><th>mean</th><th>min</th><th>max</th></tr>
+      ${row("Fuel", stats.fuel, 2, "kg/m²")}${row("Moisture", stats.moisture, 1, "%")}${row("Elevation", stats.elevation, 1, "m")}</table>
+    <div class="edit-row"><span>Substrate</span><select id="group-substrate">${substrate_options_html(-1, true)}</select><span></span></div>
+    <div class="edit-row"><span>Fuel</span>${mode_select("group-fuel-mode", [["set", "set to"], ["scale", "scale ×"], ["add", "add"]])}<input type="number" id="group-fuel-value" step="0.05" value="1"></div>
+    <div class="edit-row"><span>Moisture</span>${mode_select("group-moisture-mode", [["set", "set to"], ["scale", "scale ×"], ["add", "add"]])}<input type="number" id="group-moisture-value" step="0.5" value="10"></div>
+    <div class="edit-row"><span>Elevation</span>${mode_select("group-elevation-mode", [["set", "set to"], ["add", "add"]])}<input type="number" id="group-elevation-value" step="1" value="0"></div>
+    <label><input type="checkbox" id="group-keep-fuel"> Keep fuel &amp; moisture when changing substrate</label>
+    <button id="group-apply" class="primary">Apply to selection</button>`;
+}
+
+function commit_cell_edit(app, cells, edit) {
+  push_undo(app);
+  const { state } = app;
+  const result = apply_cell_edits(state, cells, edit);
+  if (result.elevation_changed.length) {
+    enforce_max_slope(state.elevation_m, state.nx, state.ny, state.cell_size_m, app.max_slope_deg, result.elevation_changed, "both");
+    refresh_terrain(app);
+  }
+  refresh_wind(app);
+  if (result.skipped_burning) show_toast(`${result.skipped_burning} burning/burnt cell(s) were left unchanged.`);
+  update_selection_panel(app);
+}
+
+function handle_selection_panel_click(app, event) {
+  const cells = selected_cells(app);
+  if (event.target.id === "single-apply") {
+    const c = cells[0], state = app.state;
+    const substrate_id = Number(element("single-substrate").value);
+    const elevation = parseFloat(element("single-elevation").value);
+    commit_cell_edit(app, cells, {
+      substrate_id, keep_fuel: true,
+      fuel: { mode: "set", value: read_number("single-fuel", state.fuel_load_prefire[c]) },
+      moisture: { mode: "set", value: read_number("single-moisture", state.moisture[c]) },
+      elevation: Number.isFinite(elevation) && Math.abs(elevation - state.elevation_m[c]) > 0.05 ? { mode: "set", value: elevation } : null,
+    });
+  } else if (event.target.id === "group-apply") {
+    const read_change = (mode_id, value_id) => {
+      const mode = element(mode_id).value;
+      const value = parseFloat(element(value_id).value);
+      return mode && Number.isFinite(value) ? { mode, value } : null;
+    };
+    const substrate_value = element("group-substrate").value;
+    commit_cell_edit(app, cells, {
+      substrate_id: substrate_value === "" ? null : Number(substrate_value),
+      keep_fuel: element("group-keep-fuel").checked,
+      fuel: read_change("group-fuel-mode", "group-fuel-value"),
+      moisture: read_change("group-moisture-mode", "group-moisture-value"),
+      elevation: read_change("group-elevation-mode", "group-elevation-value"),
+    });
+  }
+}
+
+/* ---------------- inspectors and status ---------------- */
+function compass_point_name(deg) {
+  const names = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+  return names[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
+}
+function bearing_from_vector(x, y) {
+  // direction the wind comes FROM, for a vector the wind blows TOWARDS (x east, y south)
+  return ((Math.atan2(-x, y) * 180 / Math.PI) + 360) % 360;
+}
+function format_clock(seconds) {
+  const s = Math.floor(seconds);
+  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((v) => String(v).padStart(2, "0")).join(":");
+}
+
+function describe_cell_brief(state, c) {
+  const x = c % state.nx, y = Math.floor(c / state.nx);
+  const p = SUBSTRATE_PARAMS[state.substrate[c]];
+  const wind_kmh = Math.hypot(state.surface_wind_u[c], state.surface_wind_v[c]) * 3.6;
+  const from = bearing_from_vector(state.surface_wind_u[c], state.surface_wind_v[c]);
+  const ros = state.ros_head_mps[c] * 3.6;
+  return `(${x},${y}) ${p.name} · elev ${state.elevation_m[c].toFixed(0)} m · slope ${state.slope_deg[c].toFixed(1)}° · fuel ${state.fuel_load[c].toFixed(2)} kg/m² · moisture ${state.moisture[c].toFixed(1)}% · wind ${wind_kmh.toFixed(0)} km/h from ${compass_point_name(from)} · head ROS ${ros < 0.1 ? ros.toFixed(3) : ros.toFixed(2)} km/h · ${fire_state_name(state, c)}`;
+}
+
+function update_cell_inspector(app) {
+  const container = element("cell-inspector");
+  const { state } = app, c = app.inspected_cell;
+  if (!state || c < 0) { container.innerHTML = `<p class="hint">No cell chosen.</p>`; return; }
+  const p = SUBSTRATE_PARAMS[state.substrate[c]];
+  const u10 = state.u10_effective_kmh[c];
+  const wind_from = bearing_from_vector(state.wind_dir_x[c], state.wind_dir_y[c]);
+  const surface_kmh = Math.hypot(state.surface_wind_u[c], state.surface_wind_v[c]) * 3.6;
+  const fire = state.fire_state[c];
+  const rows = [
+    ["Cell", `(${c % state.nx}, ${Math.floor(c / state.nx)})`],
+    ["Substrate", p.name],
+    ["Elevation / slope", `${state.elevation_m[c].toFixed(1)} m / ${state.slope_deg[c].toFixed(1)}°`],
+    ["Fuel now / pre-fire", `${state.fuel_load[c].toFixed(2)} / ${state.fuel_load_prefire[c].toFixed(2)} kg/m²`],
+    ["Moisture (extinction)", p.is_flammable ? `${state.moisture[c].toFixed(1)}% (${p.moisture_extinction}%)` : "–"],
+    ["Wind for spread (10 m)", `${u10.toFixed(1)} km/h from ${wind_from.toFixed(0)}° ${compass_point_name(wind_from)}`],
+    ["Near-surface wind", `${surface_kmh.toFixed(1)} km/h`],
+    ["Wind factor (rough./terrain)", `${state.wind_factor[c].toFixed(2)} / ${state.terrain_wind_factor[c].toFixed(2)}`],
+    ["Head-fire ROS (potential)", `${(state.ros_head_mps[c] * 3.6).toFixed(3)} km/h`],
+    ["Length-to-breadth", length_to_breadth(u10).toFixed(2)],
+    ["Fire state", fire_state_name(state, c)],
+  ];
+  if (fire >= 2) {
+    const intensity = state.max_intensity_kw_m[c];
+    rows.push(["Fire arrived at", format_clock(state.ignition_time_s[c])],
+      ["Spread rate at arrival", `${(state.ros_at_arrival_mps[c] * 3.6).toFixed(2)} km/h`],
+      ["Intensity at arrival", `${intensity.toFixed(0)} kW/m`],
+      ["Flame length (approx.)", `${(0.0775 * Math.pow(intensity, 0.46)).toFixed(1)} m`],
+      ["Burn duration", `${state.burn_duration_s[c].toFixed(0)} s`]);
+  }
+  container.innerHTML = `<div class="kv">${rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join("")}</div>`;
+}
+
+function update_status_bar(app) {
+  element("status-bar").textContent = app.hover_cell >= 0 ? describe_cell_brief(app.state, app.hover_cell) : "Hover over the map to read a cell's values.";
+}
+
+function update_sim_panel(app) {
+  const { state } = app;
+  let burnt = 0;
+  for (let c = 0; c < state.cell_count; c++) if (state.fire_state[c] >= 2) burnt++;
+  element("sim-clock").textContent = format_clock(state.t_now);
+  element("run-indicator").textContent = app.running ? (app.lagging ? "running (slower than requested)" : "running") : state.ignited_count ? "paused" : "ready";
+  const area_ha = burnt * state.cell_size_m ** 2 / 1e4;
+  element("sim-stats").innerHTML = [
+    ["Burnt area", `${area_ha.toFixed(1)} ha`],
+    ["Cells burning", `${state.burning_count}`],
+    ["Fastest spread potential at front", `${(state.max_spread_rate * 3.6).toFixed(2)} km/h`],
+    ["Embers thrown", `${state.ember_events.length}${state.ember_events.length >= 300 ? "+" : ""}`],
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  element("ignition-count").textContent = `${app.ignition_markers.size} point(s)`;
+  update_run_button(app);
+  update_legend_values(app);
+}
+
+/* ---------------- legend ---------------- */
+function build_legend(app) {
+  const layer = LAYERS[app.layer];
+  const legend = element("legend");
+  const fire_items = `<span class="legend-item"><span class="swatch" style="background:${FIRE_BURNING_LEGEND}"></span>burning</span>
+    <span class="legend-item"><span class="swatch" style="background:${FIRE_BURNT_LEGEND}"></span>burnt</span>`;
+  if (layer.kind === "categorical") {
+    legend.innerHTML = SUBSTRATE_PARAMS.map((p) => `<span class="legend-item"><span class="swatch" style="background:rgb(${p.colour})"></span>${p.name}</span>`).join("") + fire_items;
+    return;
+  }
+  const stops = COLOUR_MAPS[layer.colour_map];
+  const gradient = stops.map(([t, c]) => `rgb(${c}) ${(t * 100).toFixed(0)}%`).join(", ");
+  legend.innerHTML = `<span><b>${layer.label}</b></span><span id="legend-min"></span>
+    <span class="legend-bar" style="background:linear-gradient(to right, ${gradient})"></span><span id="legend-max"></span>
+    <span>${layer.units}${layer.log ? " (log scale)" : ""}</span>${layer.fire_overlay ? fire_items : ""}`;
+  update_legend_values(app);
+}
+
+function update_legend_values(app) {
+  const layer = LAYERS[app.layer];
+  if (layer.kind === "categorical") return;
+  const [low, high] = layer.range(app);
+  const format = (v) => Math.abs(v) >= 1000 ? v.toExponential(0) : Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2).replace(/\.?0+$/, "");
+  const min_el = element("legend-min"), max_el = element("legend-max");
+  if (min_el) min_el.textContent = format(low);
+  if (max_el) max_el.textContent = format(high);
+}
+
+/* ---------------- rendering ---------------- */
+function resize_canvas(app) {
+  const wrap = element("canvas-wrap");
+  const scale = Math.max(1, Math.min(wrap.clientWidth / app.nx, wrap.clientHeight / app.ny));
+  const ratio = window.devicePixelRatio || 1;
+  map_canvas.style.width = `${Math.floor(app.nx * scale)}px`;
+  map_canvas.style.height = `${Math.floor(app.ny * scale)}px`;
+  map_canvas.width = Math.floor(app.nx * scale * ratio);
+  map_canvas.height = Math.floor(app.ny * scale * ratio);
+  app.needs_render = true;
+}
+
+function paint_fire_overlay(state, c, rgb, scratch) {
+  const fire = state.fire_state[c];
+  if (fire === 2) {
+    const t = clamp((Math.log10(Math.max(state.intensity_kw_m[c], 1)) - 2) / 3, 0, 1);
+    sample_colour_map(COLOUR_MAPS.heat, 0.55 + 0.45 * t, rgb);
+  } else if (fire === 3) {
+    const since_burnout_s = state.t_now - state.ignition_time_s[c] - state.burn_duration_s[c];
+    const glow = clamp(1 - since_burnout_s / 240, 0, 1) * 0.8;
+    const shade = 0.8 + 0.2 * state.hillshade[c];
+    rgb[0] = (52 + (175 - 52) * glow) * shade;
+    rgb[1] = (46 + (48 - 46) * glow) * shade;
+    rgb[2] = (44 + (16 - 44) * glow) * shade;
+  }
+}
+
+function contour_interval(range) {
+  const span = range[1] - range[0];
+  return span > 400 ? 50 : span > 150 ? 20 : span > 60 ? 10 : span > 20 ? 5 : 2;
+}
+
+function render_grid_image(app) {
+  const { state } = app;
+  const layer = LAYERS[app.layer];
+  const pixels = app.image_data.data;
+  const rgb = [0, 0, 0], scratch = [0, 0, 0];
+  const colour_stops = layer.colour_map ? COLOUR_MAPS[layer.colour_map] : null;
+  const [range_low, range_high] = layer.range ? layer.range(app) : [0, 1];
+  const log_low = layer.log ? Math.log10(range_low) : 0, log_high = layer.log ? Math.log10(range_high) : 1;
+  const draw_contours = app.show_contours || app.layer === "elevation";
+  const interval = contour_interval(app.elevation_range);
+  const { nx, ny } = state;
+  for (let c = 0; c < state.cell_count; c++) {
+    const substrate_params = SUBSTRATE_PARAMS[state.substrate[c]];
+    if (layer.kind === "categorical") {
+      const shade = state.hillshade[c];
+      rgb[0] = substrate_params.colour[0] * shade; rgb[1] = substrate_params.colour[1] * shade; rgb[2] = substrate_params.colour[2] * shade;
+    } else if (layer.show_nonflammable && !substrate_params.is_flammable) {
+      const shade = 0.8 * state.hillshade[c];
+      rgb[0] = substrate_params.colour[0] * shade; rgb[1] = substrate_params.colour[1] * shade; rgb[2] = substrate_params.colour[2] * shade;
+    } else {
+      const value = layer.value(state, c, app);
+      if (Number.isNaN(value)) {
+        const grey = (0.55 * (substrate_params.colour[0] + substrate_params.colour[1] + substrate_params.colour[2]) / 3 + 90) * state.hillshade[c];
+        rgb[0] = grey; rgb[1] = grey; rgb[2] = grey;
+      } else {
+        const t = layer.log ? (Math.log10(Math.max(value, 1e-9)) - log_low) / (log_high - log_low) : (value - range_low) / (range_high - range_low);
+        sample_colour_map(colour_stops, t, rgb);
+        if (layer.shaded) { const shade = state.hillshade[c]; rgb[0] *= shade; rgb[1] *= shade; rgb[2] *= shade; }
+      }
+    }
+    if (layer.fire_overlay) paint_fire_overlay(state, c, rgb, scratch);
+    if (draw_contours) {
+      const x = c % nx, y = (c - x) / nx;
+      const band = Math.floor(state.elevation_m[c] / interval);
+      if ((x + 1 < nx && Math.floor(state.elevation_m[c + 1] / interval) !== band) ||
+          (y + 1 < ny && Math.floor(state.elevation_m[c + nx] / interval) !== band)) {
+        rgb[0] *= 0.6; rgb[1] *= 0.6; rgb[2] *= 0.6;
+      }
+    }
+    if (app.selection[c]) { rgb[0] = rgb[0] * 0.6 + 80 * 0.4; rgb[1] = rgb[1] * 0.6 + 160 * 0.4; rgb[2] = rgb[2] * 0.6 + 255 * 0.4; }
+    const p = c * 4;
+    pixels[p] = rgb[0]; pixels[p + 1] = rgb[1]; pixels[p + 2] = rgb[2]; pixels[p + 3] = 255;
+  }
+  app.grid_canvas.getContext("2d").putImageData(app.image_data, 0, 0);
+}
+
+function draw_arrow(context, x0, y0, x1, y1, head_size) {
+  const angle = Math.atan2(y1 - y0, x1 - x0);
+  context.beginPath();
+  context.moveTo(x0, y0); context.lineTo(x1, y1);
+  context.moveTo(x1, y1); context.lineTo(x1 - head_size * Math.cos(angle - 0.45), y1 - head_size * Math.sin(angle - 0.45));
+  context.moveTo(x1, y1); context.lineTo(x1 - head_size * Math.cos(angle + 0.45), y1 - head_size * Math.sin(angle + 0.45));
+  context.stroke();
+}
+
+function draw_overlays(app, context, cell_px) {
+  const { state } = app;
+  const { nx, ny } = state;
+  const ratio = window.devicePixelRatio || 1;
+
+  if (app.show_wind_arrows) {
+    const spacing = Math.max(6, Math.round(Math.max(nx, ny) / 16));
+    const segments = [];
+    for (let y = Math.floor(spacing / 2); y < ny; y += spacing) {
+      for (let x = Math.floor(spacing / 2); x < nx; x += spacing) {
+        const c = y * nx + x;
+        const u = state.surface_wind_u[c], v = state.surface_wind_v[c];
+        const speed_kmh = Math.hypot(u, v) * 3.6;
+        if (speed_kmh < 0.3) continue;
+        const length = spacing * cell_px * 0.42 * Math.min(1.8, Math.max(0.25, speed_kmh / 30));
+        const ux = u / Math.hypot(u, v), uy = v / Math.hypot(u, v);
+        const cx = (x + 0.5) * cell_px, cy = (y + 0.5) * cell_px;
+        segments.push([cx - ux * length / 2, cy - uy * length / 2, cx + ux * length / 2, cy + uy * length / 2]);
+      }
+    }
+    for (const [stroke, width] of [["rgba(0,0,0,0.55)", 3.2], ["rgba(255,255,255,0.95)", 1.4]]) {
+      context.strokeStyle = stroke; context.lineWidth = width * ratio; context.lineCap = "round";
+      for (const s of segments) draw_arrow(context, s[0], s[1], s[2], s[3], 5 * ratio);
+    }
+  }
+
+  // ember throws in the last 60 s of simulated time
+  for (const ember of state.ember_events) {
+    const age = state.t_now - ember.time_s;
+    if (age > 60 || age < 0) continue;
+    const alpha = 1 - age / 60;
+    const fx = (ember.from % nx + 0.5) * cell_px, fy = (Math.floor(ember.from / nx) + 0.5) * cell_px;
+    const tx = (ember.to % nx + 0.5) * cell_px, ty = (Math.floor(ember.to / nx) + 0.5) * cell_px;
+    context.strokeStyle = `rgba(255,140,0,${0.6 * alpha})`; context.lineWidth = 1 * ratio;
+    context.setLineDash([3 * ratio, 3 * ratio]);
+    context.beginPath(); context.moveTo(fx, fy); context.lineTo(tx, ty); context.stroke();
+    context.setLineDash([]);
+    context.fillStyle = ember.ignited ? `rgba(255,90,0,${alpha})` : `rgba(90,90,90,${alpha})`;
+    context.beginPath(); context.arc(tx, ty, 2.5 * ratio, 0, 2 * Math.PI); context.fill();
+  }
+
+  // selection outline
+  let has_selection = false;
+  context.beginPath();
+  for (let c = 0; c < state.cell_count; c++) {
+    if (!app.selection[c]) continue;
+    has_selection = true;
+    const x = c % nx, y = (c - x) / nx;
+    const left = x * cell_px, top = y * cell_px, right = left + cell_px, bottom = top + cell_px;
+    if (x === 0 || !app.selection[c - 1]) { context.moveTo(left, top); context.lineTo(left, bottom); }
+    if (x === nx - 1 || !app.selection[c + 1]) { context.moveTo(right, top); context.lineTo(right, bottom); }
+    if (y === 0 || !app.selection[c - nx]) { context.moveTo(left, top); context.lineTo(right, top); }
+    if (y === ny - 1 || !app.selection[c + nx]) { context.moveTo(left, bottom); context.lineTo(right, bottom); }
+  }
+  if (has_selection) { context.strokeStyle = "rgba(20,90,220,0.95)"; context.lineWidth = 1.5 * ratio; context.stroke(); }
+
+  // ignition markers
+  for (const cell of app.ignition_markers) {
+    const cx = (cell % nx + 0.5) * cell_px, cy = (Math.floor(cell / nx) + 0.5) * cell_px;
+    const radius = Math.max(4.5 * ratio, cell_px * 0.9);
+    context.fillStyle = state.fire_state[cell] >= 2 ? "rgba(255,255,255,0.5)" : "#e11d48";
+    context.strokeStyle = "#fff"; context.lineWidth = 1.5 * ratio;
+    context.beginPath(); context.arc(cx, cy, radius, 0, 2 * Math.PI); context.fill(); context.stroke();
+    context.beginPath(); context.moveTo(cx - radius * 0.5, cy); context.lineTo(cx + radius * 0.5, cy);
+    context.moveTo(cx, cy - radius * 0.5); context.lineTo(cx, cy + radius * 0.5); context.stroke();
+  }
+
+  // inspected cell
+  if (app.mode === "inspect" && app.inspected_cell >= 0) {
+    const x = app.inspected_cell % nx, y = Math.floor(app.inspected_cell / nx);
+    context.strokeStyle = "#ff0"; context.lineWidth = 2 * ratio;
+    context.strokeRect((x - 0.5) * cell_px, (y - 0.5) * cell_px, cell_px * 2, cell_px * 2);
+  }
+
+  // select drag rectangle
+  if (app.select_drag && app.select_drag.end_cell >= 0) {
+    const a = app.select_drag.start_cell, b = app.select_drag.end_cell;
+    const x0 = Math.min(a % nx, b % nx), x1 = Math.max(a % nx, b % nx);
+    const y0 = Math.min(Math.floor(a / nx), Math.floor(b / nx)), y1 = Math.max(Math.floor(a / nx), Math.floor(b / nx));
+    context.setLineDash([4 * ratio, 3 * ratio]);
+    context.strokeStyle = "#0b5cff"; context.lineWidth = 1.5 * ratio;
+    context.strokeRect(x0 * cell_px, y0 * cell_px, (x1 - x0 + 1) * cell_px, (y1 - y0 + 1) * cell_px);
+    context.setLineDash([]);
+  }
+
+  // brush cursor / hover
+  if (app.hover_cell >= 0) {
+    const x = app.hover_cell % nx, y = Math.floor(app.hover_cell / nx);
+    const cx = (x + 0.5) * cell_px, cy = (y + 0.5) * cell_px;
+    context.lineWidth = 1.2 * ratio;
+    if (app.mode === "paint" || app.mode === "terrain") {
+      context.strokeStyle = "rgba(0,0,0,0.8)";
+      context.setLineDash([4 * ratio, 3 * ratio]);
+      context.beginPath(); context.arc(cx, cy, (app.brush_radius + 0.5) * cell_px, 0, 2 * Math.PI); context.stroke();
+      context.strokeStyle = "rgba(255,255,255,0.9)"; context.lineDashOffset = 3.5 * ratio; context.stroke();
+      context.setLineDash([]); context.lineDashOffset = 0;
+    } else {
+      context.strokeStyle = "rgba(255,255,255,0.95)";
+      context.strokeRect(x * cell_px, y * cell_px, cell_px, cell_px);
+    }
+  }
+}
+
+function render(app) {
+  render_grid_image(app);
+  map_context.imageSmoothingEnabled = false;
+  map_context.drawImage(app.grid_canvas, 0, 0, map_canvas.width, map_canvas.height);
+  draw_overlays(app, map_context, map_canvas.width / app.nx);
+}
+
+/* ---------------- compass ---------------- */
+function draw_compass(app) {
+  const canvas = element("compass"), context = canvas.getContext("2d");
+  const size = canvas.width, centre = size / 2, radius = size / 2 - 14;
+  context.clearRect(0, 0, size, size);
+  context.fillStyle = "#fff"; context.strokeStyle = "#9aa3ad"; context.lineWidth = 1;
+  context.beginPath(); context.arc(centre, centre, radius, 0, 2 * Math.PI); context.fill(); context.stroke();
+  context.fillStyle = "#444"; context.font = "bold 11px system-ui"; context.textAlign = "center"; context.textBaseline = "middle";
+  for (const [label, deg] of [["N", 0], ["E", 90], ["S", 180], ["W", 270]]) {
+    const a = deg * Math.PI / 180;
+    context.fillText(label, centre + Math.sin(a) * (radius + 8), centre - Math.cos(a) * (radius + 8));
+  }
+  for (let deg = 0; deg < 360; deg += 22.5) {
+    const a = deg * Math.PI / 180, inner = deg % 90 === 0 ? radius - 7 : radius - 4;
+    context.beginPath(); context.moveTo(centre + Math.sin(a) * inner, centre - Math.cos(a) * inner);
+    context.lineTo(centre + Math.sin(a) * radius, centre - Math.cos(a) * radius); context.stroke();
+  }
+  const from_angle = app.wind.from_deg * Math.PI / 180;
+  const length = radius * (0.35 + 0.6 * Math.min(1, app.wind.speed_kmh / 80));
+  const tail_x = centre + Math.sin(from_angle) * length, tail_y = centre - Math.cos(from_angle) * length;
+  const head_x = centre - Math.sin(from_angle) * length, head_y = centre + Math.cos(from_angle) * length;
+  context.strokeStyle = "#1f4e79"; context.lineWidth = 3; context.lineCap = "round";
+  draw_arrow(context, tail_x, tail_y, head_x, head_y, 10);
+  context.fillStyle = "#c2410c";
+  context.beginPath(); context.arc(tail_x, tail_y, 5, 0, 2 * Math.PI); context.fill();
+}
+
+function set_wind(app, from_deg, speed_kmh) {
+  app.wind.from_deg = ((Math.round(from_deg) % 360) + 360) % 360;
+  app.wind.speed_kmh = clamp(speed_kmh, 0, 80);
+  element("wind-dir").value = app.wind.from_deg;
+  element("wind-dir-name").textContent = compass_point_name(app.wind.from_deg);
+  element("wind-speed").value = app.wind.speed_kmh;
+  element("wind-speed-value").textContent = `${app.wind.speed_kmh} km/h`;
+  draw_compass(app);
+  app.wind_dirty = true;
+}
+
+/* ---------------- input wiring ---------------- */
+function cell_from_event(app, event) {
+  const rect = map_canvas.getBoundingClientRect();
+  const x = Math.floor((event.clientX - rect.left) / rect.width * app.nx);
+  const y = Math.floor((event.clientY - rect.top) / rect.height * app.ny);
+  if (x < 0 || y < 0 || x >= app.nx || y >= app.ny) return -1;
+  return y * app.nx + x;
+}
+
+function handle_ignite_click(app, cell) {
+  const { state } = app;
+  if (state.ignited_count > 0) {
+    const result = try_ignite(state, cell);
+    if (result.ok) app.ignition_markers.add(cell); else show_toast(`Can't ignite here: ${result.reason}.`);
+  } else if (app.ignition_markers.has(cell)) {
+    app.ignition_markers.delete(cell);
+  } else {
+    const reason = describe_unburnable(state, cell);
+    if (reason) show_toast(`Can't ignite here: ${reason}.`); else app.ignition_markers.add(cell);
+  }
+  app.needs_render = true;
+}
+
+function wire_map_input(app) {
+  map_canvas.addEventListener("pointerdown", (event) => {
+    const cell = cell_from_event(app, event);
+    if (cell < 0 || event.button !== 0) return;
+    map_canvas.setPointerCapture(event.pointerId);
+    app.hover_cell = cell;
+    if (app.mode === "paint" || app.mode === "terrain") begin_stroke(app, cell);
+    else if (app.mode === "select") {
+      const operation = event.shiftKey ? "add" : (event.altKey || event.ctrlKey || event.metaKey) ? "subtract" : "replace";
+      app.select_drag = { start_cell: cell, end_cell: cell, operation };
+    } else if (app.mode === "ignite") handle_ignite_click(app, cell);
+    else if (app.mode === "inspect") { app.inspected_cell = cell; update_cell_inspector(app); }
+    app.needs_render = true;
+  });
+  map_canvas.addEventListener("pointermove", (event) => {
+    const cell = cell_from_event(app, event);
+    if (cell === app.hover_cell) return;
+    app.hover_cell = cell;
+    if (cell >= 0 && app.stroke && cell !== app.stroke.last_cell) apply_stroke_at(app, cell);
+    if (cell >= 0 && app.select_drag) app.select_drag.end_cell = cell;
+    update_status_bar(app);
+    app.needs_render = true;
+  });
+  const finish = () => {
+    end_stroke(app);
+    if (app.select_drag) {
+      const drag = app.select_drag;
+      app.select_drag = null;
+      if (drag.end_cell === drag.start_cell && drag.operation === "replace" && app.selection[drag.start_cell] && selected_cells(app).length === 1) {
+        app.selection.fill(0);
+        update_selection_panel(app);
+      } else apply_selection_rectangle(app, drag.start_cell, drag.end_cell, drag.operation);
+    }
+    app.needs_render = true;
+  };
+  map_canvas.addEventListener("pointerup", finish);
+  map_canvas.addEventListener("pointercancel", finish);
+  map_canvas.addEventListener("pointerleave", () => { if (!app.stroke && !app.select_drag) { app.hover_cell = -1; update_status_bar(app); app.needs_render = true; } });
+}
+
+function wire_controls(app) {
+  // paint action buttons
+  const paint_grid = element("paint-actions");
+  paint_grid.innerHTML = PAINT_ACTIONS.map((a) =>
+    `<button data-paint="${a.key}">${a.swatch ? `<span class="swatch" style="background:rgb(${a.swatch})"></span> ` : ""}${a.label}</button>`).join("");
+  const highlight = (selector, attribute, value) => {
+    for (const button of document.querySelectorAll(selector)) button.classList.toggle("active", button.dataset[attribute] === value);
+  };
+  paint_grid.addEventListener("click", (event) => {
+    const button = event.target.closest("button"); if (!button) return;
+    app.paint_action = button.dataset.paint; highlight("#paint-actions button", "paint", app.paint_action);
+  });
+  highlight("#paint-actions button", "paint", app.paint_action);
+  element("terrain-actions").addEventListener("click", (event) => {
+    const button = event.target.closest("button"); if (!button) return;
+    app.terrain_action = button.dataset.terrain; highlight("#terrain-actions button", "terrain", app.terrain_action);
+  });
+  highlight("#terrain-actions button", "terrain", app.terrain_action);
+
+  for (const button of document.querySelectorAll(".mode-tabs button")) button.addEventListener("click", () => set_mode(app, button.dataset.mode));
+
+  element("brush-radius").addEventListener("input", (e) => { app.brush_radius = Number(e.target.value); element("brush-radius-value").textContent = app.brush_radius; app.needs_render = true; });
+  for (const radio of document.querySelectorAll("input[name=brush-edge]")) radio.addEventListener("change", (e) => { app.brush_edge = e.target.value; });
+  element("max-slope").addEventListener("input", (e) => { app.max_slope_deg = Number(e.target.value); element("max-slope-value").textContent = `${app.max_slope_deg}°`; });
+
+  element("btn-undo").addEventListener("click", () => undo_or_redo(app, app.undo_stack, app.redo_stack));
+  element("btn-redo").addEventListener("click", () => undo_or_redo(app, app.redo_stack, app.undo_stack));
+
+  element("btn-select-all").addEventListener("click", () => { app.selection.fill(1); update_selection_panel(app); app.needs_render = true; });
+  element("btn-select-clear").addEventListener("click", () => { app.selection.fill(0); update_selection_panel(app); app.needs_render = true; });
+  element("selection-inspector").addEventListener("click", (event) => handle_selection_panel_click(app, event));
+  element("selection-inspector").addEventListener("change", (event) => {
+    if (event.target.id !== "single-substrate") return;
+    const params = SUBSTRATE_PARAMS[Number(event.target.value)];
+    element("single-fuel").value = params.default_fuel_load;
+    element("single-moisture").value = params.default_moisture;
+  });
+  element("btn-clear-ignitions").addEventListener("click", () => { app.ignition_markers.clear(); app.needs_render = true; });
+
+  // simulation
+  element("btn-run").addEventListener("click", () => start_or_pause(app));
+  element("btn-step").addEventListener("click", () => step_simulation(app));
+  element("btn-reset-fire").addEventListener("click", () => reset_fire_keep_landscape(app));
+  const time_scale_input = element("time-scale");
+  const update_time_scale = () => {
+    app.time_scale = Math.round(10 * Math.pow(60, Number(time_scale_input.value) / 100));
+    element("time-scale-value").textContent = `${app.time_scale}×`;
+  };
+  time_scale_input.addEventListener("input", update_time_scale);
+  update_time_scale();
+
+  // wind
+  const compass = element("compass");
+  const compass_drag = (event) => {
+    const rect = compass.getBoundingClientRect();
+    const dx = event.clientX - rect.left - rect.width / 2, dy = event.clientY - rect.top - rect.height / 2;
+    if (Math.hypot(dx, dy) < 3) return;
+    set_wind(app, Math.atan2(dx, -dy) * 180 / Math.PI, app.wind.speed_kmh);
+  };
+  compass.addEventListener("pointerdown", (event) => { compass.setPointerCapture(event.pointerId); compass_drag(event); });
+  compass.addEventListener("pointermove", (event) => { if (compass.hasPointerCapture(event.pointerId)) compass_drag(event); });
+  element("wind-dir").addEventListener("change", (e) => set_wind(app, Number(e.target.value) || 0, app.wind.speed_kmh));
+  element("wind-speed").addEventListener("input", (e) => set_wind(app, app.wind.from_deg, Number(e.target.value)));
+  for (const radio of document.querySelectorAll("input[name=feedback]")) {
+    radio.addEventListener("change", (e) => {
+      app.options.feedback_mode = e.target.value;
+      app.state.last_feedback_t = -Infinity;
+      update_fire_wind_feedback(app.state, app.wind, app.options);
+      app.needs_render = true;
+    });
+  }
+  element("opt-terrain-wind").addEventListener("change", (e) => { app.options.terrain_wind_enabled = e.target.checked; refresh_spread(app); });
+  element("opt-spotting").addEventListener("change", (e) => { app.options.spotting_enabled = e.target.checked; });
+
+  // view
+  const layer_select = element("layer-select");
+  layer_select.innerHTML = Object.entries(LAYERS).map(([key, layer]) => `<option value="${key}">${layer.label}</option>`).join("");
+  layer_select.addEventListener("change", (e) => { app.layer = e.target.value; build_legend(app); app.needs_render = true; });
+  element("show-arrows").addEventListener("change", (e) => { app.show_wind_arrows = e.target.checked; app.needs_render = true; });
+  element("show-contours").addEventListener("change", (e) => { app.show_contours = e.target.checked; app.needs_render = true; });
+
+  // landscape
+  const read_landscape_settings = () => {
+    app.seed = Math.floor(read_number("seed", 1234));
+    app.nx = app.ny = Number(element("grid-size").value);
+    app.cell_size_m = Number(element("cell-size").value);
+  };
+  element("btn-regenerate").addEventListener("click", () => { read_landscape_settings(); new_landscape(app, "mixed"); update_run_button(app); });
+  element("btn-random-seed").addEventListener("click", () => { element("seed").value = Math.floor(Math.random() * 100000); read_landscape_settings(); new_landscape(app, "mixed"); update_run_button(app); });
+  element("btn-flat").addEventListener("click", () => { read_landscape_settings(); new_landscape(app, "flat"); update_run_button(app); });
+  element("grid-size").addEventListener("change", () => { read_landscape_settings(); new_landscape(app, "mixed"); update_run_button(app); });
+  element("cell-size").addEventListener("change", () => { read_landscape_settings(); new_landscape(app, "mixed"); update_run_button(app); });
+
+  // tests
+  element("btn-tests").addEventListener("click", () => {
+    element("test-output").textContent = "Running…";
+    setTimeout(() => { element("test-output").textContent = format_test_results(run_self_tests()); }, 30);
+  });
+
+  // keyboard
+  window.addEventListener("keydown", (event) => {
+    const tag = (event.target.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "select" || tag === "textarea") return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      if (event.shiftKey) undo_or_redo(app, app.redo_stack, app.undo_stack); else undo_or_redo(app, app.undo_stack, app.redo_stack);
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") { event.preventDefault(); undo_or_redo(app, app.redo_stack, app.undo_stack); return; }
+    const modes = { "1": "paint", "2": "terrain", "3": "select", "4": "ignite", "5": "inspect" };
+    if (modes[event.key]) set_mode(app, modes[event.key]);
+    else if (event.key === "[" || event.key === "]") {
+      app.brush_radius = clamp(app.brush_radius + (event.key === "]" ? 1 : -1), 0, 15);
+      element("brush-radius").value = app.brush_radius; element("brush-radius-value").textContent = app.brush_radius;
+      app.needs_render = true;
+    } else if (event.key === " ") { event.preventDefault(); start_or_pause(app); }
+  });
+  window.addEventListener("resize", () => resize_canvas(app));
+}
+
+/* ---------------- main loop ---------------- */
+function frame(timestamp_ms) {
+  const real_dt_s = app.last_frame_ms ? (timestamp_ms - app.last_frame_ms) / 1000 : 0;
+  app.last_frame_ms = timestamp_ms;
+  if (app.wind_dirty) { refresh_wind(app); app.wind_dirty = false; }
+  if (app.running) {
+    const result = run_simulation(app.state, app.options, app.wind, Math.min(real_dt_s, 0.1) * app.time_scale, app.rng, 40);
+    app.lagging = result.unspent_s > 1e-3;
+    if (app.state.burning_count === 0 && app.state.front_cell_count === 0) {
+      app.running = false;
+      show_toast("The fire has gone out: nothing left that can burn next to it.");
+    }
+    app.needs_render = true;
+  }
+  if (app.needs_render) { render(app); app.needs_render = false; }
+  if (timestamp_ms - app.last_panel_update_ms > 250) {
+    app.last_panel_update_ms = timestamp_ms;
+    update_sim_panel(app);
+    if (app.running) {
+      update_status_bar(app);
+      if (app.mode === "inspect") update_cell_inspector(app);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- start-up ---------------- */
+wire_controls(app);
+wire_map_input(app);
+new_landscape(app, "mixed");
+set_wind(app, app.wind.from_deg, app.wind.speed_kmh);
+set_mode(app, "paint");
+build_legend(app);
+requestAnimationFrame(frame);
+
+if (new URLSearchParams(location.search).get("test") === "1") {
+  const output = format_test_results(run_self_tests());
+  element("test-output").textContent = output;
+  element("test-output").closest("details").open = true;
+  document.body.setAttribute("data-test-output", output);
+  console.log(output);
+}
+</script>
+</body>
+</html>
