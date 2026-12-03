@@ -1,0 +1,13 @@
+#!/bin/bash
+#PBS -P e14
+#PBS -q normal
+#PBS -l ncpus=1
+#PBS -l mem=16GB
+#PBS -l walltime=04:00:00
+#PBS -l storage=gdata/rt52+gdata/e14+gdata/xp65
+#PBS -l wd
+#PBS -N era5_sites
+
+module use /g/data/xp65/public/modules
+module load conda/analysis3
+python extract_era5_sites.py
