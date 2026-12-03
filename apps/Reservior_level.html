@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lorenz-96 forecast lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday teaching tool, calm and exact
+   IDEA a forecaster's synoptic chart for one ring of latitude
+   PICTURE the circle of latitude, drawn live, with truth, ensemble and observations
+   COLOUR white or night-sky ground, storm ink, warm red truth, cool blue forecast, black observations
+   TYPE Barlow Condensed for titles and figures, Barlow for text
+   LAYOUT ring left and charts right on a laptop; ring, readouts, controls stacked on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1220);--panel:light-dark(#f2f5f8,#121b2d);--line:light-dark(#d3dae3,#25324a);--ink:light-dark(#0d1b2a,#e8eef6);--soft:light-dark(#4b5b6e,#9fb0c6);--truth:light-dark(#c4261d,#ff6b5e);--fc:light-dark(#1f5fa8,#6fb0ff);--mem:light-dark(#9cbbe0,#2f527f);--obs:light-dark(#0d1b2a,#ffffff);--alt:light-dark(#d97b00,#ffb44d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;letter-spacing:-.01em;margin:0 0 .4em;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.4vw,38px)}h3{font-size:22px}
+p{max-width:70ch;margin:0 0 .9em}a{color:var(--fc)}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Barlow,sans-serif;fill:var(--soft);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--ink);color:var(--bg)}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;align-items:end}
+.top p{color:color-mix(in srgb,var(--bg) 78%,var(--ink));margin:0}
+.nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:16px}
+.nav a{color:var(--bg);font-weight:600;text-decoration:none;border-bottom:2px solid color-mix(in srgb,var(--bg) 40%,transparent)}
+.nav a:hover{border-color:var(--bg)}
+@media(max-width:760px){.top .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band top">
+ <div class="wrap">
+  <div>
+   <h1>Lorenz-96 forecast lab</h1>
+   <p>Forty numbers on a ring of latitude push each other around. The model is cheap enough to run thousands of times a second, and chaotic enough to behave like the real atmosphere. First watch two nearly identical starts drift apart. Then keep a forecast on track with noisy observations and an ensemble Kalman filter.</p>
+  </div>
+  <nav class="nav" aria-label="Sections"><a href="#plain">In plain terms</a><a href="#water">Water decisions</a><a href="#chaos">1 Chaos</a><a href="#forecast">2 Forecast system</a><a href="#experiments">3 Experiments</a><a href="#tutorial">Tutorial</a><a href="#how">How it works</a><a href="#worksheet">Worksheet answers</a></nav>
+ </div>
+</header>
+<style>
+.plain{background:var(--panel)}
+.plain .lede{font-size:18px;max-width:75ch}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:20px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:18px 20px;display:flex;flex-direction:column}
+.card h3{font-size:24px;margin-bottom:4px}
+.card .q{font-size:14px;color:var(--soft);margin:0 0 12px}
+.card .take{margin:14px 0 0;font-size:15.5px;border-top:1px solid var(--line);padding-top:10px}
+.vbars{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));align-items:end;gap:5px;height:170px;margin-top:6px}
+.vbars div{border-radius:3px 3px 0 0;position:relative;background:var(--fc)}
+.vbars div span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:12px;color:var(--soft);white-space:nowrap;padding-bottom:2px}
+.vlab{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:5px;font-size:12.5px;color:var(--soft);text-align:center;border-top:1px solid var(--ink);padding-top:4px}
+.hbars{display:grid;gap:10px}
+.hb{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:15px}
+.hb .tr{height:22px;background:var(--panel);border-radius:3px}
+.hb .tr i{display:block;height:100%;border-radius:3px}
+.hb b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:center;font-size:15px}
+.rings svg{width:100%;max-width:170px;height:auto;display:block;margin:0 auto}
+.rings b{display:block;font:700 28px/1 "Barlow Condensed",sans-serif;margin-top:4px}
+.why{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 28px;margin-top:24px}
+.why h3{font-size:20px}.why p{font-size:15.5px;margin:0}
+@media(max-width:820px){.cards,.why{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.hb{grid-template-columns:minmax(0,8em) minmax(0,1fr) 3.2em;font-size:14px}.vbars div span{font-size:10.5px}}
+</style>
+<section class="band plain" id="plain">
+ <div class="wrap">
+  <h2>What this means, in plain terms</h2>
+  <p class="lede">This is a weather forecasting centre in miniature. A hidden "real" atmosphere plays out, weather stations report on it with small errors, and a forecasting system tries to keep up. The four pictures below give the answers a manager would want, measured in this model.</p>
+  <div class="cards">
+   <div class="card">
+    <h3>Forecasts wear out after about a week</h3>
+    <p class="q">How accurate is a forecast, day by day, starting from the best data available?</p>
+    <div class="vbars" id="pv1"></div>
+    <div class="vlab" id="pv1l"></div>
+    <p class="cap" style="margin:6px 0 0">Forecast accuracy, where 100% is perfect and 0% is no better than guessing. Days after the forecast is made along the bottom.</p>
+    <p class="take">Tiny errors in today's data double about every 2 days. The forecast is more than half right for 7 days, and by day 20 it is no better than a guess. No computer can fix this, it is how the atmosphere behaves.</p>
+   </div>
+   <div class="card">
+    <h3>Observations are what keep a forecast on track</h3>
+    <p class="q">Same 40 weather stations, three ways of using them. How big is the error?</p>
+    <div class="hbars" id="pv2"></div>
+    <p class="cap" style="margin:8px 0 0">Average forecast error, lower is better. Zero would be perfect.</p>
+    <p class="take">With no observations the forecast drifts off completely. The smart filter, an ensemble Kalman filter, is 14 times more accurate than that, and twice as accurate as simply nudging the forecast towards each reading, using exactly the same data.</p>
+   </div>
+   <div class="card">
+    <h3>Better data buys extra days of warning</h3>
+    <p class="q">How many days stay more than half right, for each observing system?</p>
+    <div class="hbars" id="pv3"></div>
+    <p class="cap" style="margin:8px 0 0">Days of useful forecast, higher is better. Average of 60 forecasts each.</p>
+    <p class="take">Cutting the network from 40 to 20 stations costs 1.2 days of warning. Switching from simple correction to the smart filter gains 2.3 days, for the price of computing, not new stations.</p>
+    <div class="hbars" id="pv4b" style="margin-top:14px"></div>
+    <p class="cap" style="margin:8px 0 0">Average error of the smart filter as stations are removed, lower is better. Below about 10 stations, no method keeps the forecast on track.</p>
+   </div>
+   <div class="card">
+    <h3>Where stations go matters as much as how many</h3>
+    <p class="q">The same 30 stations, spread out or bunched together. Red shows where the forecast is poor.</p>
+    <div class="rings" id="pv4"></div>
+    <p class="take">Spread evenly, 30 stations give errors 5 times smaller than when bunched. Errors drift eastward, so the stretch just east of the bunch stays fairly good while the far side of the gap gets the worst forecasts. A new station is worth most in the middle of the biggest gap.</p>
+   </div>
+  </div>
+  <div class="why">
+   <div><h3>Why weather services care</h3><p>Real centres run this exact loop every 6 to 12 hours with millions of observations and around 50 forecasts at once. The lessons here, about doubling errors, the value of data and the spacing of stations, are the same ones that drive their budgets.</p></div>
+   <div><h3>Decisions it informs</h3><p>Whether to fund more stations or better software, where a new station adds most, and how far ahead a heatwave or storm warning can honestly be issued.</p></div>
+   <div><h3>What it is not</h3><p>A toy with 40 numbers, not a real forecast. The real atmosphere has millions of variables and many scales of motion, so the exact numbers differ, but the shape of every result here carries over.</p></div>
+  </div>
+  <p class="cap" style="margin-top:16px">All numbers come from this app's model at F = 8, 20 ensemble members, observation error σ = 1 every 6 hours. The sections below let you rerun every one of them.</p>
+ </div>
+</section>
+
+<style>
+.water{background:light-dark(#e9f2f9,#0d1a2b)}
+.wtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,22em);gap:24px;align-items:end;margin-bottom:16px}
+.sky{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin-bottom:16px}
+.sky svg{width:120px;height:70px}
+.sky .hist{height:60px;display:flex;align-items:flex-end;gap:2px}
+.sky .hist i{flex:1;background:var(--fc);border-radius:2px 2px 0 0;min-height:1px}
+.sky .hist i:last-child{background:var(--ink)}
+.dams{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.dam{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px 16px;display:flex;flex-direction:column}
+.dam h3{font-size:22px;margin:0}
+.dam .who{font-size:14px;color:var(--soft);margin:2px 0 8px;min-height:2.7em;line-height:1.35}
+.dam svg.scene{width:100%;height:auto;display:block}
+.pill{align-self:flex-start;display:inline-block;font-weight:600;font-size:14.5px;padding:4px 10px;border-radius:99px;background:var(--panel);margin:6px 0 10px;white-space:nowrap}
+.pill.bad{background:var(--truth);color:#fff}.pill.warn{background:var(--alt);color:#fff}.pill.ok{background:var(--fc);color:#fff}
+.fc5{display:grid;grid-template-columns:auto repeat(5,minmax(0,1fr));gap:3px;align-items:end;height:44px;font-size:12.5px;color:var(--soft)}
+.fc5 i{background:color-mix(in srgb,var(--fc) 55%,var(--bg));border-radius:2px 2px 0 0;display:block}
+.fc5 span{align-self:center;padding-right:4px;line-height:1.2}
+.tal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px;text-align:center}
+.tal b{display:block;font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.tal span{font-size:13px;color:var(--soft);line-height:1.25;display:block;margin-top:2px}
+.wctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:16px 0 0}
+.wctl label{font-weight:600;font-size:15px}.wctl select{width:auto}
+.wday{font:700 26px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.pol{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;margin-top:28px}
+.pol .grp{margin-bottom:16px}.pol .grp h3{font-size:20px;margin-bottom:6px}
+.pol ol{margin:0;padding-left:1.3em}.pol li{margin:0 0 10px}
+@keyframes drop{from{transform:translateY(-6px);opacity:1}to{transform:translateY(26px);opacity:0}}
+.rd{animation:drop .7s linear infinite}
+@keyframes fall{from{stroke-dashoffset:0}to{stroke-dashoffset:-16}}
+.flow{stroke-dasharray:6 4;animation:fall .5s linear infinite}
+@media(max-width:900px){.dams{grid-template-columns:minmax(0,1fr)}.pol,.wtop{grid-template-columns:minmax(0,1fr)}.dam .who{min-height:0}}
+</style>
+<section class="band water" id="water">
+ <div class="wrap">
+  <div class="wtop">
+   <div>
+    <h2>Three dams, same rain, different forecasts</h2>
+    <p style="margin:0">Each dam supplies a town with 10 megalitres a day and holds only 5 days' worth, so a few days of warning matter. All three managers follow the same rule. Release water early if the next 5 days look too wet. Bring in water restrictions if they look too dry. The only difference is the forecast each one is given. Watch who runs dry and who floods.</p>
+   </div>
+   <div class="read" style="background:var(--bg)"><span>Simulated time</span><b class="wday" id="wDay">Year 1, day 1</b></div>
+  </div>
+  <div class="sky">
+   <svg viewBox="0 0 120 70" aria-hidden="true" id="wCloud"></svg>
+   <div><div style="font-size:14px;color:var(--soft);margin-bottom:4px">Rain reaching the catchment, last 60 days. Today is the dark bar, <span id="wRain">0</span> ML.</div><div class="hist" id="wHist"></div></div>
+  </div>
+  <div class="dams" id="wDams"></div>
+  <div class="wctl">
+   <button class="pri" id="wPlay">Pause</button>
+   <button id="wReset">Start a new 10 years</button>
+   <label for="wSpd">Speed</label><select id="wSpd"><option value="2">2 days a second</option><option value="6" selected>6 days a second</option><option value="20">20 days a second</option><option value="80">80 days a second</option></select>
+   <label for="wNet">Weather stations</label><select id="wNet"><option value="40">40, full network</option><option value="20" selected>20, half network</option><option value="10">10, budget cut</option></select>
+  </div>
+  <p class="cap">Each dam's three counters run since the start: days the town had no water, days the dam overflowed and flooded downstream, and days of water restrictions. The small bars show the rain that manager expects over the next 5 days.</p>
+
+  <div class="pol">
+   <div>
+    <h3 style="font-size:26px">What 10 years of this adds up to</h3>
+    <p class="cap" style="margin-top:0">Average per year over four separate 10-year runs with 20 stations. Lower is better in every chart. Perfect foresight is shown as the best any forecast could do.</p>
+    <div class="grp"><h3>Days the town runs out of water</h3><div class="hbars" id="wp1"></div></div>
+    <div class="grp"><h3>Flood water spilled downstream, ML</h3><div class="hbars" id="wp2"></div></div>
+    <div class="grp"><h3>Days of water restrictions</h3><div class="hbars" id="wp3"></div></div>
+   </div>
+   <div>
+    <h3 style="font-size:26px">Messages for policy</h3>
+    <ol>
+     <li><b>Forecasts are infrastructure.</b> With the best forecast, the town runs dry 3.8 days a year instead of 12.6, a 70% cut, and flood spills fall by 61%. No new dam was built.</li>
+     <li><b>Most of the possible benefit is already reachable.</b> The best forecast delivers 87% of the reduction in dry days that perfect foresight would, and 93% of the reduction in flood spills.</li>
+     <li><b>How forecasts are made matters, not just the data.</b> The basic and best forecasts use the same stations. The better method halves dry days again, from 6.6 to 3.8 a year.</li>
+     <li><b>Planned restrictions replace emergencies.</b> Forecast-led managers restrict supply on 68 to 80 days a year against 56 without forecasts, a short, planned 30% cut instead of taps running dry.</li>
+     <li><b>Cutting stations has a cost that shows up later.</b> With only 10 stations, dry days with the best forecast roughly double to about 8 a year, and the basic forecast falls to about 11, close to having none. With all 40, even the basic forecast does nearly as well as the best. Try it with the station selector above.</li>
+    </ol>
+    <p class="cap">The same logic applies to irrigation scheduling, hydropower releases and flood operations: decide with the forecast, and the value of the forecast is the damage avoided. The model is a teaching toy, so the numbers show the size of the effect, not a prediction for a real catchment.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:start}
+.ring{aspect-ratio:1/1;max-height:560px;width:100%}
+.chart{height:250px}
+.hov{height:150px;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.hov canvas{image-rendering:pixelated}
+.cap{font-size:14px;color:var(--soft);margin:6px 0 16px}
+.figs{display:grid;gap:4px}
+.reads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.read{background:var(--panel);border-radius:6px;padding:10px 12px}
+.read b{display:block;font:700 clamp(24px,2.4vw,32px)/1 "Barlow Condensed",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.read span{font-size:14px;color:var(--soft)}
+.ctl{background:var(--panel);border-radius:8px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:14px 22px}
+.ctl label{display:block;font-size:15px;font-weight:600}
+.ctl label output{float:right;font-weight:500;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctl small{display:block;color:var(--soft);font-size:13px;line-height:1.35}
+input[type=range]{width:100%;height:32px;accent-color:var(--fc);margin:2px 0}
+select{font:16px Barlow,sans-serif;padding:8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}
+button:hover{background:var(--panel)}button.pri:hover{background:color-mix(in srgb,var(--ink) 85%,var(--bg))}
+button[aria-pressed=true]{background:var(--fc);border-color:var(--fc);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--alt);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.seg button{flex:1 1 auto;padding:8px 10px}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--soft);margin:4px 0 0}
+.key i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.key i.d{width:8px;height:8px;border-radius:50%}
+.alt{background:var(--panel)}
+@media(max-width:560px){.reads{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){.lab{grid-template-columns:minmax(0,1fr)}.ring{max-height:420px;margin:0 auto}}
+</style>
+<section class="band" id="chaos">
+ <div class="wrap">
+  <h2>Two forecasts that start almost the same</h2>
+  <p>Run A is the "true" weather. Run B starts from the same state plus a tiny error at every site. At F = 8 the error roughly doubles every 2 days, so an error of 0.001 grows to the size of the weather itself within about 3 weeks.</p>
+  <div class="lab">
+   <div>
+    <div class="fig ring" id="ringA"><svg role="img" aria-label="Ring of latitude showing run A and run B"></svg></div>
+    <div class="key"><span><i style="background:var(--truth)"></i>Run A (truth)</span><span><i style="background:var(--fc)"></i>Run B (perturbed)</span><span><i style="background:var(--line)"></i>zero line, site numbers inside, east is clockwise</span></div>
+   </div>
+   <div>
+    <div class="reads">
+     <div class="read"><b id="cDay">0.0</b><span>days elapsed</span></div>
+     <div class="read"><b id="cErr">0</b><span>RMS error, B minus A</span></div>
+     <div class="read"><b id="cDbl">…</b><span>measured doubling time</span></div>
+     <div class="read"><b id="cHor">…</b><span>days to half saturation</span></div>
+    </div>
+    <div class="figs">
+     <div class="fig chart" id="growth"><svg role="img" aria-label="Error growth on a log scale"></svg></div>
+     <p class="cap">Error on a log scale over the first 60 days, when the run pauses. Straight-line growth means exponential growth. The dashed line is the rate expected from the validation runs, and the dotted line is saturation, where B is no better than a random day.</p>
+     <div class="fig hov" id="hovC"><canvas></canvas></div>
+     <p class="cap">Hovmöller diagram of B minus A. Sites run bottom to top, time runs left to right over the last 60 days. Red is B too high, blue is B too low.</p>
+    </div>
+   </div>
+  </div>
+  <div class="ctl" style="margin-top:20px">
+   <div><label for="cF">Forcing strength F <output id="cFo"></output></label><input type="range" id="cF" min="0" max="16" step="0.5" value="8"><small>Below about 1 the ring settles to rest. From 1 to 4 regular waves travel round it. Above about 5 the flow is chaotic.</small></div>
+   <div><label for="cE">Size of the initial error <output id="cEo"></output></label><input type="range" id="cE" min="-6" max="0" step="0.5" value="-3"><small>Root-mean-square difference added to run B at the start.</small></div>
+   <div><label for="cS">Speed <output id="cSo"></output></label><input type="range" id="cS" min="1" max="12" step="1" value="3"><small>Model steps (6 hours each) per screen refresh.</small></div>
+   <div class="btns"><button class="pri" id="cPlay">Pause</button><button id="cReset">Restart from a new perturbation</button></div>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="forecast">
+ <div class="wrap">
+  <h2>A forecast system that keeps up with the truth</h2>
+  <p>A hidden truth run produces observations with random error. The forecast model never sees the truth, only those observations. Between observation times the ensemble runs freely. At each observation time the ensemble Kalman filter pulls every member towards the data, by an amount set by how uncertain the forecast and the observations each are.</p>
+  <div class="lab">
+   <div>
+    <div class="fig ring" id="ringF"><svg role="img" aria-label="Ring of latitude with truth, ensemble members, ensemble mean and observations"></svg></div>
+    <div class="key"><span><i style="background:var(--truth)"></i>Truth</span><span><i style="background:var(--mem)"></i>Members</span><span><i style="background:var(--fc)"></i>Ensemble mean</span><span><i class="d" style="background:var(--obs)"></i>Latest observations</span><span>East is clockwise</span></div>
+   </div>
+   <div>
+    <div class="reads">
+     <div class="read"><b id="fRm">0</b><span>error of the mean now</span></div>
+     <div class="read"><b id="fSp">0</b><span>ensemble spread now</span></div>
+     <div class="read"><b id="fAv">…</b><span id="fAvL">average error</span></div>
+     <div class="read"><b id="fOU">…</b><span>observed / unobserved sites</span></div>
+    </div>
+    <div class="figs">
+     <div class="fig chart" id="rmse"><svg role="img" aria-label="Error and spread through time"></svg></div>
+     <p class="cap">Error of the ensemble mean (solid) and ensemble spread (dashed) over the last 100 days. A good filter has spread close to error, and error well below the observation error σ. A free run without observations sits near 3.7.</p>
+     <div class="fig hov" id="hovF"><canvas></canvas></div>
+     <p class="cap">Hovmöller of the error of the ensemble mean, same colours and axes as above. Ticks on the left mark observed sites.</p>
+    </div>
+   </div>
+  </div>
+  <div class="ctl" style="margin-top:20px">
+   <div><label>Method</label><div class="seg" id="fM"><button data-m="enkf" aria-pressed="true">Ensemble Kalman filter</button><button data-m="nudge" aria-pressed="false">Nudging</button><button data-m="none" aria-pressed="false">No observations</button></div></div>
+   <div><label for="fNe">Ensemble size <output id="fNeo"></output></label><input type="range" id="fNe" min="3" max="100" step="1" value="20"><small>Each member is a full model run. Operational centres run 50 or so.</small></div>
+   <div><label for="fNo">Number of observations <output id="fNoo"></output></label><input type="range" id="fNo" min="1" max="40" step="1" value="40"><small>Sites with a weather station, out of 40.</small></div>
+   <div><label for="fLay">Spacing of observations</label><select id="fLay"><option value="even">Spread evenly round the ring</option><option value="block">Clustered in one block, starting at site 0</option></select><small>A block mimics a continent with stations next to an ocean without.</small></div>
+   <div><label for="fSig">Observation noise σ <output id="fSigo"></output></label><input type="range" id="fSig" min="0.1" max="3" step="0.1" value="1"><small>Standard deviation of observation error. Weather varies with σ ≈ 3.6.</small></div>
+   <div><label for="fInt">Observations arrive every <output id="fInto"></output></label><input type="range" id="fInt" min="1" max="8" step="1" value="1"><small>In steps of 6 hours.</small></div>
+   <div><label for="fInf">Inflation <output id="fInfo"></output></label><input type="range" id="fInf" min="1" max="1.3" step="0.01" value="1.05"><small>Widens the ensemble before each update, because small ensembles are overconfident.</small></div>
+   <div><label for="fLoc">Localisation radius <output id="fLoco"></output></label><input type="range" id="fLoc" min="0" max="20" step="1" value="4"><small>An observation only updates sites within about twice this many sites. Zero turns it off.</small></div>
+   <div><label for="fNu">Nudging strength α <output id="fNuo"></output></label><input type="range" id="fNu" min="0.05" max="1" step="0.05" value="0.5"><small>Fraction of the gap to each observation closed at that site. Used only by nudging.</small></div>
+   <div><label for="fDF">Model error in F <output id="fDFo"></output></label><input type="range" id="fDF" min="-2" max="2" step="0.25" value="0"><small>The forecast model uses F plus this. Zero means a perfect model.</small></div>
+   <div><label for="fS">Speed <output id="fSo"></output></label><input type="range" id="fS" min="1" max="12" step="1" value="2"></div>
+   <div class="btns"><button class="pri" id="fPlay">Pause</button><button id="fReset">Restart with a new truth and ensemble</button></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.exp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.exp .chart{height:300px}
+.prog{font-size:14px;color:var(--soft);min-height:1.5em}
+@media(max-width:860px){.exp{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="experiments">
+ <div class="wrap">
+  <h2>Take it further</h2>
+  <p>These runs happen out of sight, 200 days each, using the ensemble size, noise, timing, inflation, localisation and nudging strength set above. The first 100 days are discarded so the filter can settle.</p>
+  <div class="exp">
+   <div>
+    <h3>Thin the network until the forecast falls apart</h3>
+    <div class="fig chart" id="thin"><svg role="img" aria-label="Average error against number of observations"></svg></div>
+    <div class="btns" style="margin:10px 0"><button class="pri" id="thinGo">Run the thinning experiment</button></div>
+    <p class="prog" id="thinP">Not run yet. Takes a few seconds.</p>
+    <p id="thinT" class="cap"></p>
+   </div>
+   <div>
+    <h3>Which observations are worth the most?</h3>
+    <div class="fig chart" id="where"><svg role="img" aria-label="Average error at each site for even and clustered networks"></svg></div>
+    <div class="btns" style="margin:10px 0"><button class="pri" id="whereGo">Compare even and clustered networks</button></div>
+    <p class="prog" id="whereP">Not run yet. Uses the number of observations set above.</p>
+    <p id="whereT" class="cap"></p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(17em,1fr));gap:14px;padding:0;list-style:none}
+.steps li{background:var(--bg);border-radius:8px;padding:16px;border:1px solid var(--line);display:flex;flex-direction:column}
+.steps li h3{font-size:21px}.steps li p{flex:1;font-size:15.5px}
+.steps button{align-self:flex-start}
+</style>
+<section class="band alt" id="tutorial">
+ <div class="wrap">
+  <h2>Tutorial in six experiments</h2>
+  <p>Each button sets up the experiment and scrolls to the right panel. Predict the result before you press it.</p>
+  <ol class="steps">
+   <li><h3>1 The butterfly</h3><p>F = 8, initial error 0.001. Watch the log-scale error rise in a straight line, then flatten near 5. The measured doubling time should land near 2 days.</p><button data-p="butterfly">Set up</button></li>
+   <li><h3>2 Turn chaos off</h3><p>F = 3. The waves are regular, the error barely grows and run B stays a good forecast for months. Try F = 0.5 and the ring comes to rest at x = F.</p><button data-p="regular">Set up</button></li>
+   <li><h3>3 Bigger start, same horizon?</h3><p>Initial error 0.1 instead of 0.001. One hundred times better initial data buys only about 2 × 6.6 ≈ 13 extra days, because each factor of 10 costs about 6.6 days of doubling.</p><button data-p="bigerr">Set up</button></li>
+   <li><h3>4 A working filter</h3><p>Ensemble Kalman filter, 20 members, all 40 sites observed every 6 hours with σ = 1. The error falls from about 4 to near 0.25, a quarter of the observation error.</p><button data-p="enkf">Set up</button></li>
+   <li><h3>5 Starve the filter</h3><p>Turn localisation off with 10 members. Spurious long-range correlations wreck the update and the error climbs towards the free-run level. Then put localisation back to 4.</p><button data-p="noloc">Set up</button></li>
+   <li><h3>6 Filter against nudging</h3><p>Twenty stations every 6 hours. Nudging corrects only the sites it observes, so its error settles near 1.5, against about 0.4 for the filter, which spreads information to unobserved neighbours through the ensemble covariances.</p><button data-p="nudge">Set up</button></li>
+  </ol>
+ </div>
+</section>
+
+<style>
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 40px}
+.eq{font:18px/1.7 "Cambria Math","STIX Two Math",Cambria,serif;background:var(--panel);border-radius:6px;padding:12px 16px;margin:0 0 14px;overflow-x:auto;white-space:nowrap}
+dl{margin:0}dt{font-weight:600;margin-top:10px}dd{margin:2px 0 0;color:var(--soft)}
+ul.tight{padding-left:1.2em;margin:0 0 1em}ul.tight li{margin:4px 0}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="how">
+ <div class="wrap">
+  <h2>How it works</h2>
+  <div class="cols">
+   <div>
+    <h3>The model</h3>
+    <div class="eq">dx<sub>i</sub>/dt = (x<sub>i+1</sub> − x<sub>i−2</sub>) x<sub>i−1</sub> − x<sub>i</sub> + F,&nbsp;&nbsp; i = 1 … 40, x<sub>0</sub> = x<sub>40</sub>, x<sub>−1</sub> = x<sub>39</sub>, x<sub>41</sub> = x<sub>1</sub></div>
+    <dl>
+     <dt>(x<sub>i+1</sub> − x<sub>i−2</sub>) x<sub>i−1</sub></dt><dd>Advection. Neighbours carry "weather" round the ring. It moves energy between sites without creating or destroying any.</dd>
+     <dt>− x<sub>i</sub></dt><dd>Friction, or damping. Every site relaxes towards zero, the way friction and radiation sap atmospheric motion.</dd>
+     <dt>+ F</dt><dd>Forcing, like heating from the Sun. It keeps feeding energy in, and the size of F decides whether the flow is calm, wavy or chaotic.</dd>
+    </dl>
+    <p style="margin-top:12px">Lorenz scaled time so that 1 model unit is about 5 days. The app steps the equations with a fourth-order Runge–Kutta scheme every 0.05 units, which is 6 hours. Wave crests drift westward round the ring while errors spread eastward, encircling the globe in about 2 weeks.</p>
+   </div>
+   <div>
+    <h3>The ensemble Kalman filter</h3>
+    <div class="eq">x<sub>k</sub><sup>a</sup> = x<sub>k</sub><sup>f</sup> + K (y + ε<sub>k</sub> − H x<sub>k</sub><sup>f</sup>),&nbsp;&nbsp; K = P<sup>f</sup>H<sup>T</sup>(HP<sup>f</sup>H<sup>T</sup> + R)<sup>−1</sup></div>
+    <ul class="tight">
+     <li><b>Forecast.</b> Each of the k = 1 … N<sub>e</sub> members runs the model to the next observation time.</li>
+     <li><b>Uncertainty from the spread.</b> P<sup>f</sup> is estimated from how the members differ, after multiplying those differences by the inflation factor.</li>
+     <li><b>Localisation.</b> Each covariance is tapered by a Gaspari–Cohn function of distance, so a station 15 sites away cannot nudge a site through a correlation that is only sampling noise.</li>
+     <li><b>Update.</b> The gain K weighs forecast uncertainty against observation error R = σ²I. Each member sees the observations plus its own random draw ε<sub>k</sub> of size σ, which keeps the analysis spread statistically correct.</li>
+    </ul>
+    <h3>Nudging</h3>
+    <p>At each observation time every member is moved a fraction α of the way to the observation, at observed sites only. There is no covariance, so unobserved sites learn about the data only through the model dynamics over later steps.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.ws h3{margin-top:18px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--soft)}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sk{font:13px/1.35 ui-monospace,Menlo,monospace;background:var(--panel);border-radius:6px;padding:12px;overflow-x:auto;margin:0 0 12px}
+</style>
+<section class="band alt ws" id="worksheet">
+ <div class="wrap">
+  <h2>Worksheet answers, steps 1 to 14</h2>
+  <div class="cols">
+   <div>
+    <h3>Think first (1 to 4)</h3>
+    <p><b>Project.</b> Project 4, chaos and data assimilation, built as a simulation. <b>Model.</b> From an existing paper, Lorenz (1996), with the filter of Evensen (1994). It is grid based, one variable at each of 40 points. <b>Audience.</b> Second-year environmental science undergraduates who know what a forecast is but have not met data assimilation. No calculus is needed to use the app.</p>
+    <p><b>Expected behaviour, written before building.</b></p>
+    <div class="scroll"><table class="stack">
+     <thead><tr><th>Setting</th><th>Expectation</th><th>Result in the validation runs</th></tr></thead>
+     <tbody>
+      <tr><td>F = 0.5</td><td>All sites decay to x = F</td><td>Every site within 2×10⁻⁷ of 0.5 after 100 days</td></tr>
+      <tr><td>F = 1 to 4</td><td>Regular travelling waves, no error growth</td><td>Leading Lyapunov exponent 0.00 to 0.01 per unit</td></tr>
+      <tr><td>F = 8</td><td>Chaos, error doubling in about 2 days</td><td>λ = 1.67 to 1.70 per unit, doubling 2.0 to 2.1 days</td></tr>
+      <tr><td>F = 8 climate</td><td>Mean slightly positive, wide spread</td><td>Mean 2.34, standard deviation 3.64</td></tr>
+      <tr><td>F = 16</td><td>Faster chaos</td><td>λ = 3.92 per unit, doubling 0.9 days</td></tr>
+      <tr><td>No observations</td><td>Error saturates at √2 × climate spread</td><td>Free-run error 3.68 (ensemble mean)</td></tr>
+     </tbody>
+    </table></div>
+    <h3>Agree on the model (5 to 8)</h3>
+    <p>The equations are in "How it works". These are the choices made that the brief did not state, each one worth checking with your tutor.</p>
+    <ul class="tight">
+     <li>40 sites, as in Lorenz (1996), with 1 time unit equal to 5 days and a 6-hour Runge–Kutta step.</li>
+     <li>A perfect model by default, the truth and forecast share F. The model-error slider breaks this on purpose.</li>
+     <li>Observations measure x directly at a site, with independent Gaussian errors whose σ the filter knows exactly.</li>
+     <li>The filter is the perturbed-observation EnKF of Burgers et al. (1998), a refinement of Evensen (1994).</li>
+     <li>Multiplicative inflation and Gaspari–Cohn localisation are added. Neither is in Evensen (1994), but without them a 20-member ensemble fails on this model.</li>
+     <li>The starting ensemble is drawn from the model's climate, so the forecast starts knowing nothing about today's weather.</li>
+     <li>Nudging is applied as an instant correction at observation times, at observed sites only.</li>
+     <li>Forecast values are capped at ±40, five times the forcing, so an over-inflated ensemble saturates instead of crashing. The truth run never reaches the cap.</li>
+     <li>Random numbers are seeded, so a restart reproduces a run until you press restart again.</li>
+    </ul>
+   </div>
+   <div>
+    <h3>Design the app (9 and 10)</h3>
+    <p><b>Diagnostics.</b> The ring shows the state as a forecaster would see a chart. Error on a log axis shows exponential growth as a straight line. Error beside spread tests whether the ensemble knows how wrong it is. Hovmöller diagrams show where and when errors live. Observed versus unobserved error shows how far information travels.</p>
+    <pre class="sk">┌ Title, one-line purpose ─────────────────────────┐
+│ RING (truth, members,   │ 4 headline numbers      │
+│ mean, obs)              │ error/spread chart      │
+│                         │ Hovmöller of error      │
+├─ sliders: method, Ne, obs, σ, interval, ... ──────┤
+└─ experiments ─ tutorial ─ explainer ─ references ─┘</pre>
+    <h3>Build, test, explain (11 to 14)</h3>
+    <p>The app is one self-contained HTML file with no data files. An independent Python version with the same equations and step was written first, and this page's code reproduces it to within 0.02 in every filter test. Halving the time step to 3 hours moved λ at F = 8 from 1.70 to 1.76 per unit in Python and from 1.66 to 1.67 here, within the 3 to 4% scatter of a 200-unit estimate.</p>
+    <div class="scroll"><table class="stack">
+     <thead><tr><th>Assimilation test, F = 8, σ = 1, last 100 of 200 days, mean of 6 seeds</th><th>Mean error</th><th>Range</th></tr></thead>
+     <tbody>
+      <tr><td>EnKF, 20 members, 40 obs every 6 h</td><td class="n">0.27</td><td class="n">0.26–0.27</td></tr>
+      <tr><td>Same, 10 members</td><td class="n">0.28</td><td class="n">0.26–0.30</td></tr>
+      <tr><td>Same, 10 members, no localisation</td><td class="n">4.60</td><td class="n">4.42–4.77</td></tr>
+      <tr><td>Same, 20 obs</td><td class="n">0.41</td><td class="n">0.39–0.42</td></tr>
+      <tr><td>Same, obs every 24 h</td><td class="n">0.53</td><td class="n">0.50–0.56</td></tr>
+      <tr><td>Nudging α = 0.5, 40 obs</td><td class="n">0.57</td><td class="n">0.57–0.58</td></tr>
+      <tr><td>Nudging α = 0.5, 20 obs</td><td class="n">1.49</td><td class="n">1.23–1.74</td></tr>
+      <tr><td>No observations</td><td class="n">3.73</td><td class="n">3.65–3.80</td></tr>
+     </tbody>
+    </table></div>
+    <p style="margin-top:12px">Rerun the model checks in your browser to confirm this page matches.</p>
+    <div class="btns" style="margin-bottom:8px"><button class="pri" id="valGo">Run validation checks</button></div>
+    <p class="prog" id="valP"></p>
+    <h3>References</h3>
+    <ul class="tight" style="font-size:15px">
+     <li>Lorenz, E. N. (1996) Predictability, a problem partly solved. <i>Proc. ECMWF Seminar on Predictability</i>, 4–8 September 1995, vol. 1, 1–18. Reprinted in Palmer &amp; Hagedorn (eds.) <i>Predictability of Weather and Climate</i>, Cambridge University Press (2006), ch. 3.</li>
+     <li>Evensen, G. (1994) Sequential data assimilation with a nonlinear quasi-geostrophic model using Monte Carlo methods to forecast error statistics. <i>J. Geophys. Res. Oceans</i> 99(C5), 10143–10162. <a href="https://doi.org/10.1029/94JC00572">doi:10.1029/94JC00572</a></li>
+     <li>Lorenz, E. N. &amp; Emanuel, K. A. (1998) Optimal sites for supplementary weather observations, simulation with a small model. <i>J. Atmos. Sci.</i> 55, 399–414.</li>
+     <li>Burgers, G., van Leeuwen, P. J. &amp; Evensen, G. (1998) Analysis scheme in the ensemble Kalman filter. <i>Mon. Weather Rev.</i> 126, 1719–1724.</li>
+     <li>Gaspari, G. &amp; Cohn, S. E. (1999) Construction of correlation functions in two and three dimensions. <i>Q. J. R. Meteorol. Soc.</i> 125, 723–757. <a href="https://doi.org/10.1002/qj.49712555417">doi:10.1002/qj.49712555417</a></li>
+    </ul>
+   </div>
+  </div>
+ </div>
+</section>
+
+<script id="core">
+const N=40,DT=0.05;
+function rng(seed){let a=seed>>>0;let spare=null;const u=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296};const n=()=>{if(spare!==null){const s=spare;spare=null;return s}let x,y,r;do{x=2*u()-1;y=2*u()-1;r=x*x+y*y}while(r>=1||r===0);const f=Math.sqrt(-2*Math.log(r)/r);spare=y*f;return x*f};return{u,n}}
+function tend(x,F,o){for(let i=0;i<N;i++){o[i]=(x[(i+1)%N]-x[(i+N-2)%N])*x[(i+N-1)%N]-x[i]+F}}
+const k1=new Float64Array(N),k2=new Float64Array(N),k3=new Float64Array(N),k4=new Float64Array(N),tmp=new Float64Array(N);
+function rk4(x,F,dt=DT){tend(x,F,k1);for(let i=0;i<N;i++)tmp[i]=x[i]+.5*dt*k1[i];tend(tmp,F,k2);for(let i=0;i<N;i++)tmp[i]=x[i]+.5*dt*k2[i];tend(tmp,F,k3);for(let i=0;i<N;i++)tmp[i]=x[i]+dt*k3[i];tend(tmp,F,k4);for(let i=0;i<N;i++)x[i]+=dt/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i])}
+function spin(F,R,units=20){const x=new Float64Array(N).fill(F);x[19]+=0.01+0.01*R.u();for(let s=0;s<units/DT;s++)rk4(x,F);return x}
+function gc(d,c){const z=Math.abs(d)/c;if(z<=1)return -.25*z**5+.5*z**4+.625*z**3-5/3*z**2+1;if(z<2)return z**5/12-.5*z**4+.625*z**3+5/3*z**2-5*z+4-2/(3*z);return 0}
+function locMat(c){const r=new Float64Array(N*N);for(let i=0;i<N;i++)for(let j=0;j<N;j++){const d=Math.min(Math.abs(i-j),N-Math.abs(i-j));r[i*N+j]=c>0?gc(d,c):1}return r}
+function obsIdx(m,lay){const s=new Set();if(lay==="block"){for(let j=0;j<m;j++)s.add(j%N)}else{for(let j=0;j<m;j++)s.add(Math.round(j*N/m)%N)}return[...s].sort((a,b)=>a-b)}
+function enkf(E,y,idx,sig,infl,rho,R){const Ne=E.length,m=idx.length,mu=new Float64Array(N);for(const e of E)for(let i=0;i<N;i++)mu[i]+=e[i]/Ne;for(const e of E)for(let i=0;i<N;i++)e[i]=mu[i]+infl*(e[i]-mu[i]);
+ const PH=new Float64Array(N*m);for(let i=0;i<N;i++)for(let j=0;j<m;j++){const q=idx[j];let s=0;for(const e of E)s+=(e[i]-mu[i]*1)*(e[q]-mu[q]);PH[i*m+j]=s/(Ne-1)*rho[i*N+q]}
+ const L=new Float64Array(m*m);for(let a=0;a<m;a++)for(let b=0;b<=a;b++){let s=PH[idx[a]*m+b]+(a===b?sig*sig:0);for(let k=0;k<b;k++)s-=L[a*m+k]*L[b*m+k];L[a*m+b]=a===b?Math.sqrt(Math.max(s,1e-12)):s/L[b*m+b]}
+ const d=new Float64Array(m);for(const e of E){for(let j=0;j<m;j++)d[j]=y[j]+sig*R.n()-e[idx[j]];for(let a=0;a<m;a++){let s=d[a];for(let k=0;k<a;k++)s-=L[a*m+k]*d[k];d[a]=s/L[a*m+a]}for(let a=m-1;a>=0;a--){let s=d[a];for(let k=a+1;k<m;k++)s-=L[k*m+a]*d[k];d[a]=s/L[a*m+a]}for(let i=0;i<N;i++){let s=0;for(let j=0;j<m;j++)s+=PH[i*m+j]*d[j];e[i]+=s}}}
+function nudge(E,y,idx,a){for(const e of E)for(let j=0;j<idx.length;j++)e[idx[j]]+=a*(y[j]-e[idx[j]])}
+function meanOf(E){const mu=new Float64Array(N);for(const e of E)for(let i=0;i<N;i++)mu[i]+=e[i]/E.length;return mu}
+function stats(E,xt){const mu=meanOf(E);let r=0,v=0;for(let i=0;i<N;i++){r+=(mu[i]-xt[i])**2;let s=0;for(const e of E)s+=(e[i]-mu[i])**2;v+=E.length>1?s/(E.length-1):0}return{rm:Math.sqrt(r/N),sp:Math.sqrt(v/N),mu}}
+function makeDA(p,seed){const R=rng(seed),xt=spin(p.F,R);const c=spin(p.F,R);const E=[];for(let k=0;k<p.Ne;k++){for(let s=0;s<20+Math.floor(40*R.u());s++)rk4(c,p.F);E.push(Float64Array.from(c))}return{R,xt,E,step:0,idx:obsIdx(p.no,p.lay),rho:locMat(p.loc),y:null}}
+function guard(e){for(let i=0;i<N;i++){const v=e[i];e[i]=Number.isFinite(v)?Math.max(-40,Math.min(40,v)):0}}
+function stepDA(S,p){rk4(S.xt,p.F);for(const e of S.E){rk4(e,p.F+p.dF);guard(e)}S.step++;S.y=null;if(p.m!=="none"&&S.step%p.int===0){const y=S.idx.map(i=>S.xt[i]+p.sig*S.R.n());S.y=y;if(p.m==="enkf")enkf(S.E,y,S.idx,p.sig,p.inf,S.rho,S.R);else nudge(S.E,y,S.idx,p.nu)}}
+function lyap(F,dt,units,R){const x=spin(F,R,30),y=Float64Array.from(x),e=1e-8;for(let i=0;i<N;i++)y[i]+=e*R.n();let d0=0;for(let i=0;i<N;i++)d0+=(y[i]-x[i])**2;d0=Math.sqrt(d0);for(let i=0;i<N;i++)y[i]=x[i]+(y[i]-x[i])*e/d0;let s=0;const n=Math.round(units/dt);for(let t=0;t<n;t++){rk4(x,F,dt);rk4(y,F,dt);let d=0;for(let i=0;i<N;i++)d+=(y[i]-x[i])**2;d=Math.sqrt(d);s+=Math.log(d/e);for(let i=0;i<N;i++)y[i]=x[i]+(y[i]-x[i])*e/d}return s/(n*dt)}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.body).getPropertyValue(n).trim();
+const LAM=[[0,-1],[0.5,-.44],[1,0],[2,0],[3,0],[4,.01],[5,.42],[6,1.01],[8,1.67],[10,2.35],[12,2.83],[16,3.92]];
+const STD=[[0,0],[0.5,0],[1,.28],[2,1],[3,1.46],[4,1.9],[5,2.33],[6,2.84],[8,3.64],[10,4.37],[12,5.04],[16,6.31]];
+const interp=(T,x)=>{for(let i=1;i<T.length;i++)if(x<=T[i][0]){const[a,b]=T[i-1],[c,d]=T[i];return b+(d-b)*(x-a)/(c-a)}return T[T.length-1][1]};
+const fmt=(v,d=2)=>v<0.01&&v>0?v.toExponential(1):v.toFixed(d);
+let seed=7;
+
+/* ring drawing */
+function ring(svg,runs,obs){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const cx=W/2,cy=H/2,R0=Math.min(W,H)*.30,k=Math.min(W,H)*.017;
+ const pt=(i,v)=>{const a=-Math.PI/2+2*Math.PI*i/N,r=Math.max(4,R0+k*v);return[cx+r*Math.cos(a),cy+r*Math.sin(a)]};
+ const path=x=>{let s="";for(let i=0;i<=N;i++){const[p,q]=pt(i%N,x[i%N]);s+=(i?"L":"M")+p.toFixed(1)+","+q.toFixed(1)}return s+"Z"};
+ let h=`<circle cx="${cx}" cy="${cy}" r="${R0}" fill="none" stroke="var(--line)" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="${R0+k*10}" fill="none" stroke="var(--line)" stroke-dasharray="2 5"/>`;
+ for(let i=0;i<N;i+=10){const[a,b]=pt(i,-9.5);h+=`<text x="${a}" y="${b}" text-anchor="middle" dominant-baseline="middle">${i}</text>`}
+ const[ta,tb]=pt(0,10);h+=`<text x="${ta+6}" y="${tb}" dominant-baseline="middle">x = 10</text>`;
+ for(const r of runs)h+=`<path d="${path(r.x)}" fill="none" stroke="${r.c}" stroke-width="${r.w}" stroke-linejoin="round" ${r.o?`opacity="${r.o}"`:""}/>`;
+ if(obs)for(let j=0;j<obs.idx.length;j++){const[a,b]=pt(obs.idx[j],obs.y[j]);h+=`<circle cx="${a}" cy="${b}" r="3.6" fill="var(--obs)" stroke="var(--bg)" stroke-width="1.5"/>`}
+ svg.innerHTML=h}
+
+/* line chart */
+function chart(svg,o){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const m={l:44,r:16,t:12,b:30},w=W-m.l-m.r,h=H-m.t-m.b;
+ const X=v=>m.l+w*(v-o.x0)/(o.x1-o.x0),Y=v=>{const t=o.log?(Math.log10(v)-Math.log10(o.y0))/(Math.log10(o.y1)-Math.log10(o.y0)):(v-o.y0)/(o.y1-o.y0);return m.t+h*(1-Math.min(1.02,Math.max(-.02,t)))};
+ let s="";if(o.shade)for(const i of o.shade)s+=`<rect x="${X(i-.5)}" y="${m.t}" width="${w/(o.x1-o.x0)}" height="${h}" fill="var(--line)" opacity=".6"/>`;
+ for(const t of o.yt){s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(t)+4}" text-anchor="end">${o.yl?o.yl(t):t}</text>`}
+ const xt=o.xt.filter((t,i,a)=>W>=520||i%2===0||i===a.length-1);xt.forEach((t,i)=>{const last=i===xt.length-1&&o.xlab;s+=`<text x="${last?Math.min(X(t)+8,W-2):X(t)}" y="${H-10}" text-anchor="${last?"end":"middle"}">${o.xl?o.xl(t):t}${last?" "+o.xlab:""}</text>`});
+ for(const L of o.lines){if(!L.p.length)continue;const d=L.p.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join("");s+=`<path d="${d}" fill="none" stroke="${L.c}" stroke-width="${L.w||2}" ${L.dash?`stroke-dasharray="${L.dash}"`:""}/>`;if(L.dots)for(const p of L.p)s+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4.5" fill="${L.c}"/>`;if(L.lab){const p=L.p[L.lp??L.p.length-1];s+=`<text x="${Math.min(X(p[0])+6,W-m.r-4)}" y="${Y(p[1])-7}" text-anchor="${X(p[0])>W-120?"end":"start"}" style="fill:${L.c}">${L.lab}</text>`}}
+ svg.innerHTML=s}
+
+/* Hovmöller */
+const HT=240;function hov(cv,buf,lim,marks){const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;if(cv.width!==W){cv.width=W;cv.height=H}const g=cv.getContext("2d");const img=g.createImageData(HT,N);
+ for(let c=0;c<HT;c++){const col=buf[c];for(let i=0;i<N;i++){const p=((N-1-i)*HT+c)*4;if(!col){img.data[p+3]=0;continue}const t=Math.max(-1,Math.min(1,col[i]/lim));const a=Math.abs(t);const[r,gg,b]=t>0?[247-(247-178)*a,247-(247-24)*a,247-(247-43)*a]:[247-(247-33)*a,247-(247-102)*a,247-(247-172)*a];img.data[p]=r;img.data[p+1]=gg;img.data[p+2]=b;img.data[p+3]=255}}
+ const off=hov.off||(hov.off=document.createElement("canvas"));off.width=HT;off.height=N;off.getContext("2d").putImageData(img,0,0);g.imageSmoothingEnabled=false;g.clearRect(0,0,W,H);g.drawImage(off,0,0,W,H);
+ if(marks){g.fillStyle=css("--ink");for(const i of marks)g.fillRect(0,(N-1-i)*H/N,6,H/N)}}
+
+/* ---------- chaos ---------- */
+const C={F:8,eps:1e-3,speed:3,run:true,cap:60};let A,B,ce=[],cbuf=[],ct=0,cE0=0;
+function cReset(){const R=rng(seed++);A=spin(C.F,R,30);B=Float64Array.from(A);for(let i=0;i<N;i++)B[i]+=C.eps*R.n();ct=0;cbuf=[];C.cap=60;C.run=true;$("cPlay").textContent="Pause";ce=[[0,rms(A,B)]];cE0=ce[0][1];cDraw()}
+function rms(a,b){let s=0;for(let i=0;i<N;i++)s+=(a[i]-b[i])**2;return Math.sqrt(s/N)}
+function cStep(){rk4(A,C.F);rk4(B,C.F);ct++;const e=rms(A,B);if(ct%2===0)ce.push([ct*DT*5,e]);if(ct%2===0){cbuf.push(Float64Array.from(B,(v,i)=>v-A[i]));if(cbuf.length>HT)cbuf.shift()}}
+function cDraw(){const day=ct*DT*5,e=rms(A,B);$("cDay").textContent=day.toFixed(1);$("cErr").textContent=fmt(e,3);
+ const sat=Math.SQRT2*interp(STD,C.F),lam=interp(LAM,C.F);
+ const fit=ce.filter(p=>p[1]>4*cE0&&p[1]<.3*sat);let dbl="…";if(fit.length>8){let n=fit.length,sx=0,sy=0,sxx=0,sxy=0;for(const[x,y]of fit){const ly=Math.log(y);sx+=x;sy+=ly;sxx+=x*x;sxy+=x*ly}const sl=(n*sxy-sx*sy)/(n*sxx-sx*sx);dbl=sl>0.01?(Math.LN2/sl).toFixed(1)+" d":"none"}else if(day>60)dbl="none";$("cDbl").textContent=dbl;
+ const hz=ce.find(p=>p[1]>=sat/2);$("cHor").textContent=hz?hz[0].toFixed(1):(sat<1e-3?"never":"…");
+ const x1=Math.max(60,Math.ceil(day/10)*10),y0=Math.min(cE0/3,1e-4),y1=Math.max(30,sat*3);const yt=[];for(let p=Math.ceil(Math.log10(y0));p<=Math.log10(y1);p++)yt.push(10**p);
+ const lines=[{p:ce,c:"var(--fc)",w:2.4}];if(lam>0.05&&sat>0){const ref=[];for(let d=0;d<=x1;d+=.5){const v=cE0*Math.exp(lam*d/5);if(v>sat*1.2)break;ref.push([d,v])}lines.push({p:ref,c:"var(--soft)",dash:"6 5",w:1.5,lab:`expected, λ = ${lam.toFixed(2)}`,lp:Math.floor(ref.length*.55)})}
+ if(sat>0)lines.push({p:[[0,sat],[x1,sat]],c:"var(--truth)",dash:"2 4",w:1.5,lab:"saturation",lp:0});
+ chart($("growth").firstElementChild,{x0:0,x1,y0,y1,log:true,yt,yl:t=>t>=1?t:t.toExponential(0).replace("e","e"),xt:Array.from({length:x1/10+1},(_,i)=>i*10),xlab:"days",lines});
+ ring($("ringA").firstElementChild,[{x:A,c:"var(--truth)",w:2.6},{x:B,c:"var(--fc)",w:2}]);hov($("hovC").firstElementChild,padBuf(cbuf),3)}
+function padBuf(b){return b.length>=HT?b:Array(HT-b.length).fill(null).concat(b)}
+
+/* ---------- forecast ---------- */
+const P={m:"enkf",Ne:20,no:40,lay:"even",sig:1,int:1,inf:1.05,loc:4,nu:.5,dF:0,F:8,speed:2,run:true};let S,fs=[],fbuf=[],acc;
+function fReset(){S=makeDA(P,seed++);fs=[];fbuf=[];acc={n:0,r:0,o:0,u:0,since:0};fDraw()}
+function fRebuild(){S.idx=obsIdx(P.no,P.lay);S.rho=locMat(P.loc);while(S.E.length<P.Ne){const c=Float64Array.from(S.E[Math.floor(S.R.u()*S.E.length)]);for(let i=0;i<N;i++)c[i]+=.5*S.R.n();S.E.push(c)}S.E.length=P.Ne;acc={n:0,r:0,o:0,u:0,since:S.step}}
+function fStep(){stepDA(S,P);if(S.y)S.lastObs={idx:S.idx.slice(),y:S.y};else if(P.m==="none")S.lastObs=null;const st=stats(S.E,S.xt);if(S.step%2===0){fs.push([S.step*DT*5,st.rm,st.sp]);if(fs.length>200)fs.shift();fbuf.push(Float64Array.from(st.mu,(v,i)=>v-S.xt[i]));if(fbuf.length>HT)fbuf.shift()}
+ if(S.step-acc.since>40){acc.n++;acc.r+=st.rm;const set=new Set(S.idx);let o=0,no=0,u=0,nu=0;for(let i=0;i<N;i++){const e=(st.mu[i]-S.xt[i])**2;if(set.has(i)&&P.m!=="none"){o+=e;no++}else{u+=e;nu++}}acc.o+=no?Math.sqrt(o/no):NaN;acc.u+=nu?Math.sqrt(u/nu):NaN}}
+function fDraw(){const st=stats(S.E,S.xt);$("fRm").textContent=st.rm.toFixed(2);$("fSp").textContent=st.sp.toFixed(2);
+ const days=(S.step-acc.since)*DT*5;$("fAv").textContent=acc.n>20?(acc.r/acc.n).toFixed(2):"…";$("fAvL").textContent=acc.n>20?`average error, last ${Math.round(days-10)} days`:"average error, settling";
+ const o=acc.o/acc.n,u=acc.u/acc.n;$("fOU").textContent=acc.n>20?`${isNaN(o)?"–":o.toFixed(2)} / ${isNaN(u)?"–":u.toFixed(2)}`:"…";
+ const runs=S.E.slice(0,40).map(x=>({x,c:"var(--mem)",w:1,o:.8}));runs.push({x:S.xt,c:"var(--truth)",w:2.6},{x:st.mu,c:"var(--fc)",w:2.4});
+ ring($("ringF").firstElementChild,runs,P.m==="none"?null:S.lastObs);
+ const t1=S.step*DT*5,t0=Math.max(0,t1-100),xt=[];for(let d=Math.ceil(t0/20)*20;d<=Math.max(t1,100);d+=20)xt.push(d);
+ chart($("rmse").firstElementChild,{x0:t0,x1:Math.max(t1,100),y0:0,y1:6,yt:[0,1,2,3,4,5,6],xt,xlab:"days",lines:[{p:fs.map(p=>[p[0],p[1]]),c:"var(--fc)",w:2.4,lab:"error"},{p:fs.map(p=>[p[0],p[2]]),c:"var(--fc)",w:1.6,dash:"5 4",lab:"spread",lp:Math.floor(fs.length*.6)},...(P.m!=="none"?[{p:[[t0,P.sig],[Math.max(t1,100),P.sig]],c:"var(--soft)",w:1.2,dash:"2 4",lab:"σ obs",lp:0}]:[])]});
+ hov($("hovF").firstElementChild,padBuf(fbuf),3,P.m==="none"?null:S.idx)}
+
+/* ---------- controls ---------- */
+function bind(id,obj,key,show,cb){const el=$(id),o=$(id+"o");const set=()=>{obj[key]=key==="eps"?10**+el.value:+el.value;if(o)o.textContent=show(obj[key]);cb&&cb()};el.addEventListener("input",set);set();return el}
+bind("cF",C,"F",v=>v.toFixed(1),()=>{});$("cF").addEventListener("change",cReset);
+bind("cE",C,"eps",v=>v>=0.01?v.toFixed(2):v.toExponential(0));$("cE").addEventListener("change",cReset);
+bind("cS",C,"speed",v=>v+" steps");
+$("cPlay").onclick=()=>{C.run=!C.run;$("cPlay").textContent=C.run?"Pause":"Play"};$("cReset").onclick=cReset;
+const fb=(id,key,show,re=true)=>{bind(id,P,key,show);$(id).addEventListener("change",()=>{if(S){fRebuild();fDraw()}})};
+fb("fNe","Ne",v=>v+" members");fb("fNo","no",v=>v+" sites");fb("fSig","sig",v=>v.toFixed(1));fb("fInt","int",v=>v*6+" h");fb("fInf","inf",v=>v.toFixed(2));fb("fLoc","loc",v=>v?v+" sites":"off");fb("fNu","nu",v=>v.toFixed(2));fb("fDF","dF",v=>(v>0?"+":"")+v.toFixed(2));bind("fS",P,"speed",v=>v+" steps");
+$("fLay").onchange=e=>{P.lay=e.target.value;fRebuild();fDraw()};
+for(const b of $("fM").children)b.onclick=()=>{P.m=b.dataset.m;for(const c of $("fM").children)c.setAttribute("aria-pressed",c===b);fRebuild();fDraw()};
+$("fPlay").onclick=()=>{P.run=!P.run;$("fPlay").textContent=P.run?"Pause":"Play"};$("fReset").onclick=fReset;
+function setVal(id,v){const el=$(id);el.value=v;el.dispatchEvent(new Event("input"))}
+function setM(m){for(const c of $("fM").children)if(c.dataset.m===m)c.click()}
+const PRE={butterfly:()=>{setVal("cF",8);setVal("cE",-3);cReset();return"chaos"},regular:()=>{setVal("cF",3);setVal("cE",-3);cReset();return"chaos"},bigerr:()=>{setVal("cF",8);setVal("cE",-1);cReset();return"chaos"},
+ enkf:()=>{setM("enkf");setVal("fNe",20);setVal("fNo",40);setVal("fSig",1);setVal("fInt",1);setVal("fInf",1.05);setVal("fLoc",4);setVal("fDF",0);$("fLay").value="even";P.lay="even";fReset();return"forecast"},
+ noloc:()=>{setM("enkf");setVal("fNe",10);setVal("fNo",40);setVal("fSig",1);setVal("fInt",1);setVal("fInf",1.05);setVal("fLoc",0);setVal("fDF",0);fReset();return"forecast"},
+ nudge:()=>{setM("nudge");setVal("fNe",20);setVal("fNo",20);setVal("fSig",1);setVal("fInt",1);setVal("fLoc",4);setVal("fNu",.5);setVal("fDF",0);$("fLay").value="even";P.lay="even";fReset();return"forecast"}};
+for(const b of document.querySelectorAll("[data-p]"))b.onclick=()=>{const sec=PRE[b.dataset.p]();C.run=P.run=true;$("cPlay").textContent=$("fPlay").textContent="Pause";$(sec).scrollIntoView({behavior:"smooth"})};
+
+/* ---------- experiments ---------- */
+const tick=()=>new Promise(r=>setTimeout(r,0));
+function trial(p,seedv,steps=800){const S2=makeDA(p,seedv);let r=0,n=0;const site=new Float64Array(N);for(let s=0;s<steps;s++){stepDA(S2,p);if(s>=steps/2){const mu=meanOf(S2.E);let e=0;for(let i=0;i<N;i++){const d=(mu[i]-S2.xt[i])**2;e+=d;site[i]+=d}r+=Math.sqrt(e/N);n++}}for(let i=0;i<N;i++)site[i]=Math.sqrt(site[i]/n);return{r:r/n,site}}
+let thinRes=null,whereRes=null;
+$("thinGo").onclick=async()=>{const counts=[40,20,13,10,8,6,5,4,3,2,1],out={enkf:[],nudge:[]};let k=0;const tot=counts.length*2+1;
+ for(const m of["enkf","nudge"])for(const no of counts){$("thinP").textContent=`Running ${++k} of ${tot}…`;await tick();out[m].push([no,trial({...P,m,no,lay:"even",dF:P.dF},11).r])}
+ $("thinP").textContent=`Running ${tot} of ${tot}…`;await tick();out.free=trial({...P,m:"none"},11).r;thinRes={out,sig:P.sig,Ne:P.Ne,int:P.int};drawThin();$("thinP").textContent=`Done. ${P.Ne} members, σ = ${P.sig}, observations every ${P.int*6} h.`};
+function drawThin(){if(!thinRes)return;const{out,sig}=thinRes;const y1=Math.max(4,Math.ceil(out.free+.5));
+ chart($("thin").firstElementChild,{x0:0,x1:41,y0:0,y1,yt:Array.from({length:y1+1},(_,i)=>i),xt:[1,5,10,20,30,40],xlab:"stations",lines:[{p:[[0,out.free],[41,out.free]],c:"var(--truth)",w:1.4,dash:"6 5",lab:"no observations",lp:1},{p:[[0,sig],[41,sig]],c:"var(--soft)",w:1.2,dash:"2 4",lab:"σ obs",lp:1},{p:out.nudge.slice().reverse(),c:"var(--alt)",dots:true,lab:"nudging",lp:9},{p:out.enkf.slice().reverse(),c:"var(--fc)",dots:true,lab:"EnKF",lp:7}]});
+ const half=a=>{const h=a.slice().reverse().find(p=>p[1]<out.free/2);return h?h[0]:null};const he=half(out.enkf),hn=half(out.nudge);
+ $("thinT").textContent=`With ${thinRes.Ne} members the filter keeps the error below half the free-run value of ${out.free.toFixed(2)} down to ${he??"–"} stations. Nudging needs ${hn??"more than 40"}. At 10 stations the errors are ${out.enkf[3][1].toFixed(2)} for the filter and ${out.nudge[3][1].toFixed(2)} for nudging.${(()=>{const w=out.enkf.find((p,i)=>p[1]>out.nudge[i][1]);return w?` From ${w[0]} stations down, the filter does worse than nudging. Gaps between stations are now wider than the localisation reaches, and the small ensemble grows overconfident there. Try more members or a wider localisation radius.`:""})()}`}
+$("whereGo").onclick=async()=>{const no=Math.min(P.no,30),res={};for(const lay of["even","block"]){$("whereP").textContent=`Running ${lay==="even"?"even":"clustered"} network…`;await tick();res[lay]=trial({...P,no,lay},23,1200)}whereRes={res,no,idx:obsIdx(no,"block")};drawWhere();$("whereP").textContent=`Done. ${no} stations, method ${P.m==="nudge"?"nudging":P.m==="none"?"none":"EnKF"}.`};
+function drawWhere(){if(!whereRes)return;const{res,no,idx}=whereRes;const mx=Math.max(...res.block.site,...res.even.site);const y1=Math.max(1,Math.ceil(mx));
+ const ln=a=>Array.from(a,(v,i)=>[i,v]);chart($("where").firstElementChild,{x0:-.5,x1:39.5,y0:0,y1,yt:Array.from({length:y1+1},(_,i)=>i),xt:[0,10,20,30,39],xlab:"→ east",shade:idx,lines:[{p:ln(res.even.site),c:"var(--fc)",lab:`even, ${res.even.r.toFixed(2)}`,lp:28},{p:ln(res.block.site),c:"var(--alt)",lab:`clustered, ${res.block.r.toFixed(2)}`,lp:Math.min(39,no+4)}]});
+ const b=res.block.site,east=no<N?b[Math.min(N-1,no+2)]:NaN,west=no<N?b[N-3]:NaN;
+ $("whereT").textContent=no>=N?"All sites are observed, so both layouts are the same. Lower the number of observations to compare.":`Shaded sites are the clustered stations. Spread evenly, ${no} stations give an average error of ${res.even.r.toFixed(2)}, against ${res.block.r.toFixed(2)} when clustered. In the gap, error two sites east of the block is ${east.toFixed(2)} and two sites west of it is ${west.toFixed(2)}${east<west?", because errors and information both travel eastward, so the block helps its downstream neighbours most":""}.`}
+
+/* ---------- validation ---------- */
+$("valGo").onclick=async()=>{const p=$("valP");p.textContent="Running climate check…";await tick();const R=rng(99);const x=spin(8,R,50);let s=0,s2=0,n=0;for(let t=0;t<20000;t++){rk4(x,8);if(t%5===0)for(let i=0;i<N;i++){s+=x[i];s2+=x[i]*x[i];n++}}const mu=s/n,sd=Math.sqrt(s2/n-mu*mu);
+ p.textContent="Running Lyapunov exponent at two time steps…";await tick();const l1=lyap(8,.05,200,rng(5)),l2=lyap(8,.025,200,rng(5)),l0=lyap(0.5,.05,50,rng(5));
+ const z=spin(0.5,rng(3),20);let dev=0;for(let i=0;i<N;i++)dev=Math.max(dev,Math.abs(z[i]-.5));
+ p.textContent=`In this browser at F = 8, climate mean ${mu.toFixed(2)} and standard deviation ${sd.toFixed(2)} (reference 2.34 and 3.64). λ = ${l1.toFixed(2)} per unit with 6-hour steps and ${l2.toFixed(2)} with 3-hour steps, doubling times ${(Math.LN2/l1*5).toFixed(2)} and ${(Math.LN2/l2*5).toFixed(2)} days. At F = 0.5, λ = ${l0.toFixed(2)} and every site is within ${dev.toExponential(1)} of rest.`};
+
+
+/* ---------- plain-terms pictures ---------- */
+{const acc=[[0,95],[2,88],[4,76],[6,59],[8,41],[10,27],[12,18],[14,12],[16,9],[18,3],[20,2]];
+ $("pv1").innerHTML=acc.map(([d,a])=>`<div style="height:${a}%;background:${a>=50?"var(--fc)":"color-mix(in srgb,var(--fc) 40%,var(--bg))"}"><span>${a}%</span></div>`).join("");
+ $("pv1l").innerHTML=acc.map(([d])=>`<span>${d}</span>`).join("");
+ const hb=(rows,max,u)=>rows.map(([l,v,c])=>`<div class="hb"><span>${l}</span><div class="tr"><i style="width:${Math.max(1.5,100*v/max)}%;background:${c}"></i></div><b>${v}${u}</b></div>`).join("");
+ $("pv2").innerHTML=hb([["No observations",3.73,"var(--truth)"],["Simple correction",0.57,"var(--alt)"],["Smart filter",0.27,"var(--fc)"]],3.73,"");
+ $("pv3").innerHTML=hb([["Smart filter, 40 stations",7.3,"var(--fc)"],["Smart filter, 20 stations",6.1,"var(--fc)"],["Simple correction, 40",5.0,"var(--alt)"],["No observations",0,"var(--truth)"]],7.3," d");
+ const mini=(idx,err)=>{const cx=85,cy=85,r=62;let g=`<svg viewBox="0 0 170 170" role="img" aria-label="Ring with stations"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--line)" stroke-width="10"/>`;
+  for(let i=0;i<N;i++){const a0=-Math.PI/2+2*Math.PI*(i-.5)/N,a1=a0+2*Math.PI/N;const e=err[i];if(e>1){g+=`<path d="M${cx+r*Math.cos(a0)},${cy+r*Math.sin(a0)}A${r},${r} 0 0 1 ${cx+r*Math.cos(a1)},${cy+r*Math.sin(a1)}" fill="none" stroke="var(--truth)" stroke-width="10" opacity="${Math.min(1,e/4)}"/>`}}
+  for(const i of idx){const a=-Math.PI/2+2*Math.PI*i/N;g+=`<circle cx="${cx+r*Math.cos(a)}" cy="${cy+r*Math.sin(a)}" r="4.2" fill="var(--obs)" stroke="var(--bg)" stroke-width="1.2"/>`}return g+"</svg>"};
+ const blockErr=[0.8,0.6,0.4,0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.2,0.3,0.3,0.2,0.2,0.3,0.4,0.4,1.1,1.6,2.1,2.8,3.8,4,3.9,3.5,3.3,2.8];
+ $("pv4").innerHTML=`<div>${mini(obsIdx(30,"even"),Array(N).fill(.3))}Spread evenly<b>0.32</b></div><div>${mini(obsIdx(30,"block"),blockErr)}Bunched together<b>1.52</b></div>`;
+ $("pv4b").innerHTML=hb([["40 stations",0.27,"var(--fc)"],["20 stations",0.43,"var(--fc)"],["10 stations",1.78,"var(--alt)"],["5 stations",3.54,"var(--truth)"]],3.73,"");}
+
+/* ---------- loop ---------- */
+cReset();fReset();
+const roA=new ResizeObserver(()=>{cDraw();fDraw();drawThin();drawWhere()});for(const id of["ringA","growth","ringF","rmse","thin","where","hovC","hovF"])roA.observe($(id));
+const vis={chaos:true,forecast:true};const io=new IntersectionObserver(es=>{for(const e of es)vis[e.target.id]=e.isIntersecting});io.observe($("chaos"));io.observe($("forecast"));
+function frame(){if(C.run&&vis.chaos){for(let i=0;i<C.speed;i++)cStep();if(ct*DT*5>=C.cap){C.run=false;C.cap=Infinity;$("cPlay").textContent="Play on past 60 days"}cDraw()}if(P.run&&vis.forecast){for(let i=0;i<P.speed;i++)fStep();fDraw()}requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CAT=[9,10,11],K=10/2.39,CAP=50,DEM=10,H=5,HI=.9,LO=.2,RMAX=15;
+const rainOf=x=>{let s=0;for(const i of CAT)s+=x[i];return Math.max(0,s/CAT.length)*K};
+const MG=[{key:"none",name:"No forecast",who:"Assumes every day brings average rain."},{key:"nudge",name:"Basic forecast",who:"Forecast corrected by simple nudging towards the station readings."},{key:"enkf",name:"Best forecast",who:"Forecast from the ensemble Kalman filter, same stations."}];
+let Wd,wseed=1,wrun=true,wvis=false,acc=0,last=0;
+function wReset(){const no=+$("wNet").value,p={m:"enkf",Ne:20,no,lay:"even",sig:1,int:1,inf:1.05,loc:4,nu:.5,dF:0,F:8};
+ const Se=makeDA(p,wseed),Sn=makeDA({...p,m:"nudge"},wseed);wseed++;for(let s=0;s<120;s++){stepDA(Se,p);stepDA(Sn,{...p,m:"nudge"})}
+ Wd={p,Se,Sn,day:0,hist:[],rain:0,m:MG.map(()=>({S:.6*CAP,dry:0,spillD:0,rest:0,state:"ok",fc:Array(H).fill(DEM)}))};wDraw()}
+function fcOf(x0){const x=Float64Array.from(x0),r=[];for(let k=0;k<H;k++){let a=0;for(let s=0;s<4;s++){rk4(x,8);a+=rainOf(x)/4}r.push(a)}return r}
+function wDay(){const fcs=[Array(H).fill(10),fcOf(meanOf(Wd.Sn.E)),fcOf(meanOf(Wd.Se.E))];const dec=Wd.m.map((m,j)=>{m.fc=fcs[j];const proj=m.S+fcs[j].reduce((a,b)=>a+b,0)-H*DEM;let rel=0,sup=DEM;if(proj>HI*CAP)rel=Math.min(RMAX,(proj-HI*CAP)/H);if(proj<LO*CAP)sup=.7*DEM;return{rel,sup}});
+ let r=0;const pn={...Wd.p,m:"nudge"};for(let s=0;s<4;s++){stepDA(Wd.Se,Wd.p);stepDA(Wd.Sn,pn);r+=rainOf(Wd.Se.xt)/4}
+ Wd.rain=r;Wd.hist.push(r);if(Wd.hist.length>60)Wd.hist.shift();Wd.day++;
+ Wd.m.forEach((m,j)=>{const{rel,sup}=dec[j];m.S+=r-sup-rel;let st=rel>0?"release":sup<DEM?"restrict":"ok";if(sup<DEM)m.rest++;if(m.S>CAP){m.S=CAP;m.spillD++;st="flood"}if(m.S<0){m.S=0;m.dry++;st="dry"}m.state=st})}
+const LAB={ok:["Normal supply",""],release:["Releasing early, ahead of rain","ok"],restrict:["Water restrictions","warn"],flood:["Overflowing, flooding downstream","bad"],dry:["Town has no water","bad"]};
+function scene(m){const f=m.S/CAP,top=150-f*100;const town=m.state==="dry"?"var(--truth)":m.state==="restrict"?"var(--alt)":"var(--fc)";const fl=m.state==="flood";
+ let s=`<svg class="scene" viewBox="0 0 320 190" role="img" aria-label="Dam ${Math.round(f*100)}% full"><defs><clipPath id="bs${m.id}"><path d="M10,40 L40,150 L200,150 L222,40 Z"/></clipPath></defs>`;
+ s+=`<path d="M0,40 L10,40 L40,152 L200,152 L222,40 L230,40 L230,190 L0,190Z" fill="light-dark(#cdd9c0,#26382b)"/>`;
+ s+=`<rect x="0" y="${top}" width="230" height="${160-top}" fill="var(--fc)" opacity=".85" clip-path="url(#bs${m.id})"/>`;
+ s+=`<line x1="12" x2="226" y1="${150-0.9*100}" y2="${150-0.9*100}" stroke="var(--soft)" stroke-dasharray="3 4"/><text x="16" y="${150-0.9*100-5}">90% full</text>`;
+ s+=`<path d="M222,30 L240,30 L262,160 L216,160Z" fill="light-dark(#9aa5b1,#5d6b7c)"/><text x="110" y="${f<.18?top-8:top+22}" text-anchor="middle" style="fill:${f<.18?"var(--ink)":"#fff"};stroke:none;font-weight:600;font-size:16px">${Math.round(f*100)}% full</text>`;
+ if(fl)s+=`<path class="flow" d="M240,32 C262,40 270,90 275,160" fill="none" stroke="var(--fc)" stroke-width="7"/><path d="M262,166 L320,166" stroke="var(--truth)" stroke-width="8"/>`;
+ else s+=`<path d="M262,166 L320,166" stroke="var(--fc)" stroke-width="3"/>`;
+ s+=`<path d="M200,140 L292,140 L292,118" fill="none" stroke="${m.S>0?"var(--fc)":"var(--line)"}" stroke-width="4" ${m.S>0?'class="flow"':""}/>`;
+ for(let i=0;i<3;i++){const x=270+i*16,y=96-(i%2)*8;s+=`<path d="M${x},${y+20} v-12 l7,-7 l7,7 v12z" fill="${town}"/>`}
+ s+=`<text x="300" y="${82}" text-anchor="end">town</text>`;if(fl)s+=`<text x="318" y="183" text-anchor="end" style="fill:var(--truth)">flood</text>`;return s+"</svg>"}
+function wDraw(){if(!Wd)return;const y=Math.floor(Wd.day/365)+1,d=Wd.day%365+1;$("wDay").textContent=`Year ${y}, day ${d}`;$("wRain").textContent=Wd.rain.toFixed(1);
+ const mx=Math.max(30,...Wd.hist);$("wHist").innerHTML=Wd.hist.map(v=>`<i style="height:${100*v/mx}%"></i>`).join("");
+ const n=Math.min(12,Math.round(Wd.rain/2.5));let c=`<g fill="light-dark(#b9c6d3,#4a5a70)"><circle cx="42" cy="24" r="16"/><circle cx="64" cy="18" r="18"/><circle cx="84" cy="26" r="14"/><rect x="30" y="24" width="64" height="16" rx="8"/></g>`;
+ for(let i=0;i<n;i++)c+=`<line class="rd" style="animation-delay:${(i*0.13)%0.7}s" x1="${34+i*5}" y1="44" x2="${32+i*5}" y2="52" stroke="var(--fc)" stroke-width="2" stroke-linecap="round"/>`;
+ $("wCloud").innerHTML=c;
+ $("wDams").innerHTML=Wd.m.map((m,j)=>{m.id=j;const[t,cl]=LAB[m.state];const fm=Math.max(30,...m.fc);
+  return `<div class="dam"><h3>${MG[j].name}</h3><p class="who">${MG[j].who}</p>${scene(m)}<span class="pill ${cl}">${t}</span>
+  <div class="fc5"><span>Expects,<br>next 5 days</span>${m.fc.map(v=>`<i style="height:${Math.max(4,100*v/fm)}%" title="${v.toFixed(1)} ML"></i>`).join("")}</div>
+  <div class="tal"><div><b style="color:var(--truth)">${m.dry}</b><span>days without water</span></div><div><b>${m.spillD}</b><span>days flooding</span></div><div><b style="color:var(--alt)">${m.rest}</b><span>days of restrictions</span></div></div></div>`}).join("")}
+const hb=(rows,max,u)=>rows.map(([l,v,c])=>`<div class="hb"><span>${l}</span><div class="tr"><i style="width:${Math.max(1.5,100*v/max)}%;background:${c}"></i></div><b>${v}${u}</b></div>`).join("");
+const cols=["var(--truth)","var(--alt)","var(--fc)","var(--soft)"],nm=["No forecast","Basic forecast","Best forecast","Perfect foresight"];
+const P1=[12.6,6.6,3.8,2.5],P2=[169,100,66,58],P3=[56,80,68,65];
+$("wp1").innerHTML=hb(P1.map((v,i)=>[nm[i],v,cols[i]]),13,"");$("wp2").innerHTML=hb(P2.map((v,i)=>[nm[i],v,cols[i]]),170,"");$("wp3").innerHTML=hb(P3.map((v,i)=>[nm[i],v,cols[i]]),80,"");
+$("wPlay").onclick=()=>{wrun=!wrun;$("wPlay").textContent=wrun?"Pause":"Play"};$("wReset").onclick=wReset;$("wNet").onchange=wReset;
+if(matchMedia("(prefers-reduced-motion: reduce)").matches){wrun=false;$("wPlay").textContent="Play"}
+const wio=new IntersectionObserver(es=>{for(const e of es)wvis=e.isIntersecting});wio.observe($("water"));
+function wLoop(t){const dt=Math.min(.25,(t-last)/1000);last=t;if(wrun&&wvis&&Wd){acc+=dt*+$("wSpd").value;let k=0;while(acc>=1&&k<40){wDay();acc-=1;k++}if(k)wDraw()}requestAnimationFrame(wLoop)}
+wReset();requestAnimationFrame(t=>{last=t;wLoop(t)});
+}
+</script>
+</body>
+</html>
