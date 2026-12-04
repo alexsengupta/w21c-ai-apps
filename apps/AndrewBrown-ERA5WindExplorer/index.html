@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ERA5 Wind Explorer (JSON)</title>
+<meta name="author" content="Andrew Brown, Rachael Isphording, Julie Arblaster, Rob Warren, Diego Roberto Rojas Neisa">
+<meta name="description" content="Interactive visualization of ERA5 wind data from a JSON file.">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:#f4f6f8}
+.header{display:flex;gap:10px;align-items:center;padding:10px;background:white;border-bottom:1px solid #ddd}
+.container{display:grid;grid-template-columns:4fr 1fr;height:calc(100vh - 56px)}
+#plot{width:100%;height:100%}
+.sidebar{background:white;border-left:1px solid #ddd;padding:12px;overflow:auto}
+.map{height:250px;background:#eaf3fb;border:1px solid #aaa;border-radius:8px;position:relative;cursor:pointer}
+#latMarker{position:absolute;left:0;right:0;height:2px;background:red;top:50%}
+#mapTurbine{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:28px}
+.turbine{animation:spin 2s linear infinite}
+@keyframes spin{from{transform:translate(-50%,-50%) rotate(0deg)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="header">
+<input type="file" id="fileInput" accept=".json">
+<button id="playBtn">▶</button>
+<input type="range" id="timeSlider" min="0" max="0" value="0" style="flex:1">
+<span id="timeLabel">Load ERA5 JSON</span>
+</div>
+<div class="container">
+<div id="plot"></div>
+<div class="sidebar">
+<h3>Latitude Selection</h3>
+<div id="latMap" class="map">
+<div id="latMarker"></div>
+<div id="mapTurbine" class="turbine">✻</div>
+</div>
+<h3>Dataset</h3>
+<div id="meta">Upload era5_ml_wind.json</div>
+</div>
+</div>
+<script>
+let ds=null;
+let currentLat=0;
+let currentTime=0;
+let playing=false;
+let timer=null;
+function getVal(arr,t,lat,lon,h){
+ return arr[t][lat][lon][h];
+}
+
+
+async function loadJSON(file){
+ const txt=await file.text();
+ ds=JSON.parse(txt);
+ currentLat=0;
+ currentTime=0;
+ document.getElementById('timeSlider').max=ds.time.length-1;
+ document.getElementById('meta').innerHTML=
+ `Latitudes: ${ds.lat.length}<br>Longitudes: ${ds.lon.length}<br>Heights: ${ds.height.length}<br>Times: ${ds.time.length}`;
+ renderSection();
+}
+
+function renderSection(){
+ if(!ds) return;
+ const yIdx=ds.height.map((h,i)=>({h,i})).filter(v=>v.h<=1500);
+ const z=[];
+
+ yIdx.forEach(level=>{
+   const row=[];
+   for(let lon=0; lon<ds.lon.length; lon++){
+      const u=getVal(ds.u,currentTime,currentLat,lon,level.i);
+      const v=getVal(ds.v,currentTime,currentLat,lon,level.i);
+      row.push(Math.sqrt(u*u+v*v));
+   }
+   z.push(row);
+ });
+ const turbineLon=ds.lon[Math.floor(ds.lon.length/2)];
+
+ Plotly.newPlot('plot', [{
+   x:ds.lon,
+   y:yIdx.map(v=>v.h),
+   z:z,
+   type:'heatmap',
+   colorscale:'Viridis',
+   zmin:0,
+   zmax:25,
+   hovertemplate:'Lon %{x}<br>Height %{y} m<br>Speed %{z:.2f} m/s<extra></extra>'
+ }], {
+   title:`Latitude ${ds.lat[currentLat]}`,
+   xaxis:{title:'Longitude'},
+   yaxis:{title:'Height (m)',range:[0,1500]},
+   annotations:[{x:turbineLon,y:100,text:'✻',showarrow:false,font:{size:26}}],
+   shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:100,y1:100,line:{color:'white',dash:'dash'}}]
+ }, {responsive:true});
+
+
+ document.getElementById('timeLabel').textContent=String(ds.time[currentTime]);
+}
+
+
+document.getElementById('fileInput').addEventListener('change',e=>{
+ if(e.target.files[0]) loadJSON(e.target.files[0]);
+});
+
+document.getElementById('timeSlider').addEventListener('input',e=>{
+ currentTime=Number(e.target.value);
+ renderSection();
+});
+
+document.getElementById('latMap').addEventListener('click',e=>{
+ if(!ds) return;
+ const r=e.currentTarget.getBoundingClientRect();
+ const frac=(e.clientY-r.top)/r.height;
+ currentLat=Math.max(0,Math.min(ds.lat.length-1,Math.round(frac*(ds.lat.length-1))));
+ document.getElementById('latMarker').style.top=(frac*100)+'%';
+ renderSection();
+});
+
+
+document.getElementById('playBtn').addEventListener('click',()=>{
+ if(!ds) return;
+ if(playing){clearInterval(timer);playing=false;return;}
+ playing=true;
+ timer=setInterval(()=>{
+ currentTime=(currentTime+1)%ds.time.length;
+ document.getElementById('timeSlider').value=currentTime;
+ renderSection();
+ },1000);
+});
+</script>
+</body>
+</html>
